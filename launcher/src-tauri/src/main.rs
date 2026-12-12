@@ -233,7 +233,7 @@ async fn install_update(
                 .map_err(|_| anyhow::anyhow!("Another installation or update is already in progress"))?;
             ensure!(
                 !state.runner.busy(),
-                "Stop VODKA before installing an update"
+                "Stop VICE before installing an update"
             );
             updater::install_and_restart(&app, &state.base, &larp_exe)
         })())
@@ -250,8 +250,8 @@ const COMMUNITY_LINKS: &[(&str, &str)] = &[
     ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
 ];
 
-/// The folder `vodka.exe` runs from (its runtimes, the MFG ini), or the
-/// launcher's own folder when vodka.exe is not chosen yet.
+/// The folder `vice.exe` runs from (its runtimes, the MFG ini), or the
+/// launcher's own folder when vice.exe is not chosen yet.
 fn runtime_root(state: &Launcher, config: &Config) -> PathBuf {
     process::runtime_dir(&config.paths.larp_exe).unwrap_or_else(|_| state.base.clone())
 }
@@ -330,9 +330,9 @@ fn open_logs(state: State<'_, Launcher>) -> Reply<()> {
 }
 
 /// The build's identity (`build.rs`), kept in the executable as
-/// `VODKA-BUILD-ID:<id>;` for scripts/build-release.ps1 to check.
+/// `VICE-BUILD-ID:<id>;` for scripts/build-release.ps1 to check.
 #[used]
-static BUILD_ID: &str = concat!("VODKA-BUILD-ID:", env!("VODKA_BUILD_ID"), ";");
+static BUILD_ID: &str = concat!("VICE-BUILD-ID:", env!("VICE_BUILD_ID"), ";");
 
 fn main() {
     std::hint::black_box(BUILD_ID);
@@ -348,9 +348,17 @@ fn main() {
             let base = if let Some(dir) = portable {
                 dir
             } else if user_data.is_dir() {
-                user_data.join("larp-launcher")
+                migrate_legacy_dir(
+                    user_data.join("vice-launcher"),
+                    &user_data.join("larp-launcher"),
+                )?
             } else {
-                app.path().app_config_dir()?
+                let base = app.path().app_config_dir()?;
+                let legacy = base
+                    .parent()
+                    .context("Launcher config directory has no parent")?
+                    .join("app.skuza.vodka");
+                migrate_legacy_dir(base, &legacy)?
             };
             let webview_data = base.join("webview");
             fs::create_dir_all(&webview_data)?;
@@ -396,11 +404,26 @@ fn main() {
             import_saves,
         ])
         .run(tauri::generate_context!())
-        .expect("LARP Launcher failed to start");
+        .expect("VICE Launcher failed to start");
+}
+
+fn migrate_legacy_dir(base: PathBuf, legacy: &Path) -> Result<PathBuf> {
+    if !base.exists() && legacy.is_dir() {
+        fs::rename(legacy, &base).with_context(|| {
+            format!(
+                "Migrating launcher data from {} to {}",
+                legacy.display(),
+                base.display()
+            )
+        })?;
+    }
+    Ok(base)
 }
 
 fn portable_directory(dir: &Path) -> bool {
-    dir.join("launcher-config.json").is_file() || dir.join("vodka-portable.txt").is_file()
+    dir.join("launcher-config.json").is_file()
+        || dir.join("vice-portable.txt").is_file()
+        || dir.join("vodka-portable.txt").is_file()
 }
 
 #[test]
@@ -408,13 +431,35 @@ fn portable_mode_accepts_a_marker_or_an_existing_configuration() {
     let temp = tempfile::tempdir().unwrap();
     let dir = temp.path();
     assert!(!portable_directory(dir));
-    let marker = dir.join("vodka-portable.txt");
+    let marker = dir.join("vice-portable.txt");
     fs::write(&marker, b"").unwrap();
     assert!(portable_directory(dir));
     assert!(!dir.join("launcher-config.json").exists());
     fs::remove_file(&marker).unwrap();
+    let legacy_marker = dir.join("vodka-portable.txt");
+    fs::write(&legacy_marker, b"").unwrap();
+    assert!(portable_directory(dir));
+    fs::remove_file(&legacy_marker).unwrap();
     fs::create_dir(&marker).unwrap();
     assert!(!portable_directory(dir));
     fs::write(dir.join("launcher-config.json"), b"{}").unwrap();
     assert!(portable_directory(dir));
+}
+
+#[test]
+fn migrates_legacy_launcher_data_directory() {
+    let temp = tempfile::tempdir().unwrap();
+    let legacy = temp.path().join("app.skuza.vodka");
+    let base = temp.path().join("app.linc0nnu.vice");
+    fs::create_dir(&legacy).unwrap();
+    fs::write(legacy.join("launcher-config.json"), b"{}").unwrap();
+
+    let migrated = migrate_legacy_dir(base.clone(), &legacy).unwrap();
+
+    assert_eq!(migrated, base);
+    assert!(!legacy.exists());
+    assert_eq!(
+        fs::read(migrated.join("launcher-config.json")).unwrap(),
+        b"{}"
+    );
 }

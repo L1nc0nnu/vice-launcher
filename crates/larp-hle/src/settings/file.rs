@@ -32,6 +32,7 @@ pub(super) fn section(page: Page) -> &'static str {
     match page {
         Page::Picture => "picture",
         Page::Untested => "untested",
+        Page::Options => "options",
     }
 }
 
@@ -136,7 +137,9 @@ pub(super) fn values(setting: &Setting) -> String {
 pub(super) fn when(when: When) -> String {
     match when {
         When::Now => "Takes effect at once.".into(),
-        When::Reset => "Takes effect at once: the title makes its renderer's resources again.".into(),
+        When::Reset => {
+            "Takes effect at once: the title makes its renderer's resources again.".into()
+        }
         When::Start(why) => format!("Takes effect at the next start ({why})."),
     }
 }
@@ -155,7 +158,7 @@ pub(super) fn default_text() -> String {
 ; reported in the log and ignored.
 ",
     );
-    for page in [Page::Picture, Page::Untested] {
+    for page in [Page::Picture, Page::Untested, Page::Options] {
         out.push('\n');
         match page {
             Page::Picture => out.push_str("; Settings whose effect was read in the title's code.\n"),
@@ -163,9 +166,13 @@ pub(super) fn default_text() -> String {
                 "; Untested: settings the title reads whose effect on this host is not known. Quality levels:\n\
                  ; low, medium, high, ultra.\n",
             ),
+            Page::Options => out.push_str("; Options provided by VICE.\n"),
         }
         out.push_str(&format!("[{}]\n", section(page)));
-        for s in SETTINGS.iter().filter(|s| s.page == page && !s.at_launch() && !s.ini_only()) {
+        for s in SETTINGS
+            .iter()
+            .filter(|s| s.page == page && !s.at_launch() && !s.ini_only())
+        {
             out.push('\n');
             out.push_str(&format!("; {}. {}\n", s.label, s.about));
             let mut tail = format!("Values: {}. {}", values(s), when(s.when));
@@ -177,4 +184,18 @@ pub(super) fn default_text() -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vice_options_use_their_own_ini_section() {
+        let mut file = File::parse("[picture]\nframe_rate = 60\n");
+        file.set("upscaler", "dlss", Page::Options);
+
+        assert!(file.text().contains("[options]\nupscaler = dlss"));
+        assert!(default_text().contains("[options]"));
+    }
 }

@@ -1,8 +1,18 @@
 # Changelog
 
+## 0.0.4 - Correct VICE release channel
+
+- Keep VICE updates on the `L1nc0nnu/vice-launcher` release channel and publish a new version after the incorrect `v0.0.3` tag.
+
+## 0.0.2 - VICE release
+
+- Continue the VICE release numbering after the first `v0.0.1` release.
+- Shortened French sidebar labels to prevent them from being truncated.
+
 ## 0.6.4 - VICE palette
 
 - Renamed the default launcher theme to VICE and matched its colors to Zinc.
+- Renamed the launcher, core executable and release artifacts to VICE. Existing VODKA executable paths and portable markers remain recognized.
 
 ## 0.6.3 - First menu input and reflections
 

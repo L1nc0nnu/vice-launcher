@@ -31,7 +31,9 @@ fn mip_bias_offset() -> f32 {
             },
         }
     });
-    let Some(ratio) = crate::dlss::render_ratio() else { return 0.0 };
+    let Some(ratio) = crate::dlss::render_ratio() else {
+        return 0.0;
+    };
     match mode {
         MipBias::Auto => ratio.log2() - 1.0,
         MipBias::AutoSoft => ratio.log2(),
@@ -163,12 +165,22 @@ mod tests {
         assert_eq!(linear.host(offset).MipLODBias, -1.0);
         assert_eq!(Fields { min: 3, ..linear }.host(offset).MipLODBias, -1.0);
         for excluded in [
-            Fields { compare: 2, ..linear },
+            Fields {
+                compare: 2,
+                ..linear
+            },
             Fields { mode: 1, ..linear },
             Fields { mode: 2, ..linear },
             Fields { mip: 0, ..linear },
-            Fields { max_lod: 0.0, ..linear },
-            Fields { mag: 0, min: 0, ..linear },
+            Fields {
+                max_lod: 0.0,
+                ..linear
+            },
+            Fields {
+                mag: 0,
+                min: 0,
+                ..linear
+            },
         ] {
             assert_eq!(excluded.host(offset).MipLODBias, linear.bias);
         }

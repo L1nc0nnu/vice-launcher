@@ -3,6 +3,7 @@ import { listen } from '@tauri-apps/api/event'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { open } from '@tauri-apps/plugin-dialog'
+import viceLogoUrl from './assets/logo.png'
 import {
   advancedEngineFields,
   allowsNative,
@@ -84,12 +85,14 @@ import './theme.css'
 import './style.css'
 import './shell.css'
 
-const TABS: { id: Tab; label: string; icon: string }[] = [
+const TABS: { id: Tab; label: string; icon: string; group?: 'help' }[] = [
   { id: 'Play', label: 'Play', icon: icons.play },
   { id: 'Setup', label: 'PC Setup', icon: icons.setup },
   { id: 'Settings', label: 'Settings', icon: icons.settings },
   { id: 'Runtimes', label: 'Runtimes', icon: icons.runtimes },
   { id: 'Console', label: 'Console', icon: icons.console },
+  { id: 'Tutorial', label: 'Tutorial', icon: icons.info, group: 'help' },
+  { id: 'Shortcuts', label: 'Keyboard shortcuts', icon: icons.keyboard, group: 'help' },
 ]
 
 const TITLE_CASE: Values = {
@@ -368,7 +371,7 @@ function refineFailureNotice(raw: string): { text: string; actions: NoticeAction
   const isPagefileOom = /^Windows ran out of virtual memory \/ pagefile/i.test(raw)
   const gpuCode = /^GPU (?:failure|Driver Reset \/ Device Removed) \(0x(887a000[567])\)/i.exec(raw)?.[1]
   const isVramOom = /^Out of VRAM\b/i.test(raw)
-  if (/internal VODKA error|0xc0000409/i.test(raw) && !isVramOom) {
+  if (/internal VICE error|0xc0000409/i.test(raw) && !isVramOom) {
     return { text: raw, actions: [{ label: 'Open Logs Folder', action: 'open-logs' }] }
   }
   const missingFixes = setupChecks.filter(isBulkSetupFix)
@@ -656,10 +659,10 @@ function ingestLogMetrics(line: LogLine): void {
 
 function getPageTitleHtml(): string {
   if (tab === 'Setup') return esc(t('PC Setup'))
-  if (tab !== 'Play') return esc(t(tab))
+  if (tab !== 'Play') return esc(t(TABS.find(item => item.id === tab)?.label ?? tab))
   if (process?.active && process.kind === 'play') return tx('Playing')
   if (process?.active && process.kind === 'shaders') return esc(t('Prepare Shaders'))
-  if (!ready) return tx('Set up VODKA')
+  if (!ready) return tx('Set up VICE')
   return esc(t('Ready to play'))
 }
 
@@ -668,7 +671,7 @@ function getTopbarSubtitle(): string {
     case 'Play':
       return ready
         ? t('Changes save automatically')
-        : t('Select the game folder and vodka.exe.')
+        : t('Select the game folder and vice.exe.')
     case 'Setup':
       return t('Check your PC for common problems.')
     case 'Settings':
@@ -681,6 +684,9 @@ function getTopbarSubtitle(): string {
     }
     case 'Console':
       return t('{0} lines captured', logLines.length.toLocaleString(getLanguage()))
+    case 'Tutorial':
+    case 'Shortcuts':
+      return ''
   }
 }
 
@@ -1067,7 +1073,7 @@ function renderFirstRunSetup(): string {
         <li class="setup-step ${step2Done ? 'done' : step1Done ? 'now' : ''}">
           <span class="step-num">${step2Done ? icons.check : '2'}</span>
           <div class="step-copy">
-            <strong>${tx('Locate vodka.exe')}</strong>
+            <strong>${tx('Locate vice.exe')}</strong>
             <small class="${pathStates.larpExe.state === 'error' ? 'bad' : ''}">${esc(
               step2Done ? config.paths.larpExe : pathStates.larpExe.state === 'error' ? backendText(pathStates.larpExe.detail) : t('Found automatically when placed beside the launcher'),
             )}</small>
@@ -2481,7 +2487,7 @@ function renderRuntimes(): string {
             </article>`
         })
         .join('')
-    : `<div class="empty-state">${runtimeLoading ? t('Verifying local runtime SHA-256 digests…') : t('Configure vodka.exe first to inspect runtimes.')}</div>`
+    : `<div class="empty-state">${runtimeLoading ? t('Verifying local runtime SHA-256 digests…') : t('Configure vice.exe first to inspect runtimes.')}</div>`
 
   return `
     <div class="runtimes-stack">
@@ -2495,7 +2501,7 @@ function renderRuntimes(): string {
             </span>
           </div>
           <div class="runtimes-dir">
-            <span class="runtimes-dir-text" title="${esc(root || t('Not configured'))}">${esc(root || t('Configure vodka.exe to set runtime directory'))}</span>
+            <span class="runtimes-dir-text" title="${esc(root || t('Not configured'))}">${esc(root || t('Configure vice.exe to set runtime directory'))}</span>
             ${root ? `<button type="button" class="btn sm icon-only ghost" data-action="copy-runtime-dir" title="${tx('Copy runtime folder path')}" aria-label="${tx('Copy runtime folder path')}">${icons.copy}</button>` : ''}
           </div>
         </div>
@@ -2836,6 +2842,73 @@ function applyTokenColorChange(tokenKey: string, hexValue: string, fromCoreAccen
  * Main View Renderer
  * ============================================================================ */
 
+function renderTutorial(): string {
+  return `
+    <div class="help-page">
+      <p class="help-page-intro">${tx('Follow these steps to install VICE and start the game.')}</p>
+      <section class="card">
+        <p class="tutorial-requirements">${icons.info}<span>${tx('Requires Windows 10/11 64-bit, a supported NVIDIA GeForce RTX GPU, your own game files, and Microsoft Edge WebView2.')}</span></p>
+        <ol class="tutorial-steps">
+          <li class="tutorial-step">
+            <span class="tutorial-step-number">1</span>
+            <div><h3>${tx('Install')}</h3><p>${tx('Download VICE-Setup.exe and SHA256SUMS.txt from the same release, then verify the installer hash before running it. For a portable install, extract vice-win64.zip outside the game folder. Keep vice-launcher.exe beside vice.exe.')}</p></div>
+          </li>
+          <li class="tutorial-step">
+            <span class="tutorial-step-number">2</span>
+            <div><h3>${tx('Choose your game folder')}</h3><p>${tx('Select the folder containing game_scarlett_master.exe. VICE will find its own vice.exe beside the launcher.')}</p></div>
+          </li>
+          <li class="tutorial-step">
+            <span class="tutorial-step-number">3</span>
+            <div><h3>${tx('Runtimes')}</h3><p>${tx('Open Runtimes and install files marked Missing. Optional components are only needed for their related graphics features.')}</p></div>
+          </li>
+          <li class="tutorial-step">
+            <span class="tutorial-step-number">4</span>
+            <div><h3>${tx('PC Setup')}</h3><p>${tx('Open PC Setup and apply recommended fixes. Some changes may need administrator approval and a restart.')}</p></div>
+          </li>
+          <li class="tutorial-step">
+            <span class="tutorial-step-number">5</span>
+            <div><h3>${tx('Play')}</h3><p>${tx('Set your graphics options, then press Play to launch. The first launch may take longer while shaders compile.')}</p></div>
+          </li>
+        </ol>
+      </section>
+      <div class="help-page-actions">
+        <button type="button" class="btn sm" data-action="open-shortcuts">${icons.keyboard}<span>${tx('Keyboard shortcuts')}</span>${icons.arrowRight}</button>
+      </div>
+    </div>`
+}
+
+function renderShortcuts(): string {
+  const shortcuts: [string, string][] = [
+    ['F5', tx('Force On-Foot toggle')],
+    ['F6', tx('Lock or unlock the cursor')],
+    ['F7', tx('Toggle first-person view')],
+    ['F8', tx('Cycle vehicle camera auto-center')],
+    ['[ / ]', tx('Adjust AimSensitivity in-game')],
+    ['F10', tx('Open settings and live Controls')],
+    ['Alt+Enter', tx('Toggle borderless fullscreen')],
+  ]
+
+  return `
+    <div class="help-page">
+      <section class="card help-overlay-card">
+        <div class="help-shortcut">
+          <kbd>F9</kbd>
+          <div>
+            <h2 class="section-title">${tx('Performance Overlay')}</h2>
+            <p>${tx('F9 cycles overlay modes: Off → Simple → Full → Off. Full shows frame-time graphs, 1%/0.1% lows, GPU/CPU load, and RAM/VRAM usage.')}</p>
+          </div>
+        </div>
+      </section>
+      <section class="card help-shortcuts" aria-label="${tx('Keyboard shortcuts')}">
+        ${shortcuts.map(([key, description]) => `
+          <div class="help-shortcut">
+            <kbd>${key}</kbd>
+            <span>${description}</span>
+          </div>`).join('')}
+      </section>
+    </div>`
+}
+
 function renderPane(): void {
   const canvas = el('canvas')
   const pane = el('pane')
@@ -2863,6 +2936,12 @@ function renderPane(): void {
       pane.innerHTML = renderConsole()
       appendConsoleLines(logLines, true)
       wireConsoleScroll()
+      break
+    case 'Tutorial':
+      pane.innerHTML = renderTutorial()
+      break
+    case 'Shortcuts':
+      pane.innerHTML = renderShortcuts()
       break
   }
 
@@ -3488,7 +3567,7 @@ function renderSaves(): string {
         <div class="runtimes-summary-top">
           <span class="card-title">${tx('Coming from LarpCity?')}</span>
         </div>
-        <p class="runtime-detail">${tx('Bring your story saves over. Your current VODKA saves are backed up first, never deleted.')}</p>
+        <p class="runtime-detail">${tx('Bring your story saves over. Your current VICE saves are backed up first, never deleted.')}</p>
       </div>
       <div class="runtimes-top-actions">
         <button type="button" class="btn sm" data-action="saves-browse">${icons.folder}<span>${tx('Pick folder')}</span></button>
@@ -3558,6 +3637,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'notice-open-graphics':
       settingsTab = 'graphics'
       selectTab('Settings')
+      break
+    case 'open-shortcuts':
+      selectTab('Shortcuts')
       break
     case 'hero-play':
     case 'topbar-launch':
@@ -3759,11 +3841,11 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
 }
 
 /* ============================================================================
- * Auto-Updater (GitHub Releases, git.gtahub.st mirror)
+ * Auto-Updater (VICE GitHub Releases)
  * ============================================================================ */
 
 function drawUpdateUi(): void {
-  const version = boot?.appVersion || '0.2.0'
+  const version = boot?.appVersion || '0.0.4'
   const railBtn = el<HTMLButtonElement>('rail-update-btn')
   if (railBtn) {
     railBtn.disabled = updateChecking || updateInstalling
@@ -3774,10 +3856,10 @@ function drawUpdateUi(): void {
       railBtn.innerHTML = `<span class="rail-update-ver">v${esc(version)}</span><span class="rail-update-label">${tx('Checking…')}</span>`
     } else if (updateInfo?.updateAvailable) {
       railBtn.innerHTML = `<span class="dot live"></span><span class="rail-update-label">${tx('Update v{0}', updateInfo.latestVersion)}</span>`
-      railBtn.title = t('VODKA v{0} is available — click to install', updateInfo.latestVersion)
+      railBtn.title = t('VICE v{0} is available — click to install', updateInfo.latestVersion)
     } else {
       railBtn.innerHTML = `<span class="rail-update-ver">v${esc(version)}</span><span class="rail-update-label">${tx('Check updates')}</span>`
-      railBtn.title = t('VODKA v{0} — check for updates (GitHub, mirror git.gtahub.st)', version)
+      railBtn.title = t('Check for updates')
     }
   }
 
@@ -3817,7 +3899,7 @@ function drawUpdateUi(): void {
     banner.innerHTML = `
       <div class="update-banner-head">
         <div class="update-banner-copy">
-          <strong>${tx('VODKA v{0} is available', updateInfo.latestVersion)}</strong>
+          <strong>${tx('VICE v{0} is available', updateInfo.latestVersion)}</strong>
           <small>${tx('Installed v{0}{1} · Verified with SHA-256 from {2}', updateInfo.currentVersion, sizeText, updateInfo.source ?? 'GitHub')}</small>
         </div>
         <div class="update-banner-actions">
@@ -3845,7 +3927,7 @@ async function checkForUpdates(manual: boolean): Promise<void> {
     if (info.updateAvailable) {
       updateDismissed = false
     } else if (manual) {
-      setNotice(t('VODKA v{0} is up to date.', info.currentVersion))
+      setNotice(t('VICE v{0} is up to date.', info.currentVersion))
     }
   } catch (error) {
     if (manual) setNotice(error, true)
@@ -3858,7 +3940,7 @@ async function checkForUpdates(manual: boolean): Promise<void> {
 async function installUpdate(): Promise<void> {
   if (updateInstalling) return
   if (isBusyProcess()) {
-    setNotice(t('Stop VODKA before installing an update.'), true)
+    setNotice(t('Stop VICE before installing an update.'), true)
     return
   }
   if (runtimeBusy) {
@@ -3891,7 +3973,6 @@ function wireEvents(): void {
       setPaletteOpen(false)
       return
     }
-
     const button = target.closest<HTMLButtonElement>('button')
     if (!button) return
 
@@ -4263,7 +4344,7 @@ function wireEvents(): void {
  * space. Design size 1040x700 = 100 %. A fixed scale can be picked in Appearance.
  * ============================================================================ */
 
-const UI_SCALE_KEY = 'vodka.uiScale'
+const UI_SCALE_KEY = 'vice.uiScale'
 const UI_SCALE_CHOICES: [string, string][] = [
   ['auto', 'Auto'],
   ['0.9', '90%'],
@@ -4342,6 +4423,14 @@ function mountShell(): void {
   app.innerHTML = `
     <div class="app-frame" id="app-frame">
       <div class="titlebar" data-tauri-drag-region>
+        <div class="titlebar-links" aria-label="Community and support">
+          <button type="button" class="titlebar-link" data-action="open-link" data-link="fluxer" title="${tx('Join Fluxer')}" aria-label="${tx('Join Fluxer')}">
+            ${icons.chat}
+          </button>
+          <button type="button" class="titlebar-link" data-action="open-link" data-link="kofi" title="${tx('Support VICE on Ko-fi')}" aria-label="${tx('Support VICE')}">
+            ${icons.kofi}
+          </button>
+        </div>
         <div class="win-controls" aria-label="${tx('Window controls')}">
           <button type="button" class="win-btn" data-action="win-min" title="${tx('Minimize')}" aria-label="${tx('Minimize window')}">${icons.winMin}</button>
           <button type="button" class="win-btn" id="win-max-btn" data-action="win-max" title="${tx('Maximize')}" aria-label="${tx('Maximize window')}">${icons.winMax}</button>
@@ -4351,13 +4440,27 @@ function mountShell(): void {
 
       <div class="shell">
         <aside class="rail" aria-label="${tx('Launcher navigation')}">
-          <div class="wordmark" data-tauri-drag-region aria-label="VICE by skuza">
-            <span class="wordmark-name" data-tauri-drag-region>VICE</span>
-            <span class="wordmark-by" data-tauri-drag-region>${tx('by skuza')}</span>
+          <div class="wordmark" data-tauri-drag-region aria-label="VICE by Linc0nnu">
+            <img class="wordmark-logo" src="${viceLogoUrl}" alt="" draggable="false" data-tauri-drag-region>
+            <div class="wordmark-copy" data-tauri-drag-region>
+              <span class="wordmark-name" data-tauri-drag-region>VICE</span>
+              <span class="wordmark-by" data-tauri-drag-region>by Linc0nnu</span>
+            </div>
           </div>
+          <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+            <defs>
+              <linearGradient id="vice-icon-gradient" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fca941"/>
+                <stop offset="34%" stop-color="#f7568a"/>
+                <stop offset="67%" stop-color="#bb52a8"/>
+                <stop offset="100%" stop-color="#4460ad"/>
+              </linearGradient>
+            </defs>
+          </svg>
           <nav class="rail-nav" role="tablist" aria-orientation="vertical" aria-label="${tx('Primary views')}">
             ${TABS.map(
-              item => `
+              (item, index) => `
+              ${item.group === 'help' && TABS[index - 1]?.group !== item.group ? `<div class="nav-group-label" role="presentation" aria-hidden="true">${tx('Help')}</div>` : ''}
               <button type="button" class="nav-item" id="tab-${item.id}" role="tab"
                 data-tab="${item.id}" aria-controls="pane" aria-selected="${item.id === tab}">
                 ${item.icon}
@@ -4371,18 +4474,8 @@ function mountShell(): void {
             ).join('')}
           </nav>
           <div class="rail-footer">
-            <div class="rail-links">
-              <button type="button" class="rail-link fluxer" data-action="open-link" data-link="fluxer" title="${tx('Join the VODKA server on Fluxer')}">
-                <span class="rail-link-icon">${icons.chat}</span>
-                <span class="rail-link-text"><strong>${tx('Join Fluxer')}</strong><small>${tx('VODKA community')}</small></span>
-              </button>
-              <button type="button" class="rail-link kofi" data-action="open-link" data-link="kofi" title="${tx('Support VODKA on Ko-fi')}">
-                <span class="rail-link-icon">${icons.kofi}</span>
-                <span class="rail-link-text"><strong>${tx('Support VODKA')}</strong><small>${tx('Buy me a Ko-fi')}</small></span>
-              </button>
-            </div>
-            <button type="button" class="rail-update-btn" id="rail-update-btn" data-action="check-update" title="${tx('Check for updates (GitHub, mirror git.gtahub.st)')}">
-              <span class="rail-update-ver">v0.2.0</span>
+            <button type="button" class="rail-update-btn" id="rail-update-btn" data-action="check-update" title="${tx('Check for updates')}">
+              <span class="rail-update-ver">v0.0.4</span>
               <span class="rail-update-label">${tx('Check updates')}</span>
             </button>
           </div>
@@ -4395,7 +4488,7 @@ function mountShell(): void {
                 <h1 class="page-title" id="topbar-title">${tx('Play')}</h1>
                 <p class="page-meta" id="topbar-meta"></p>
               </header>
-              <div class="update-banner" id="update-banner" role="region" aria-label="${tx('VODKA update')}" hidden></div>
+              <div class="update-banner" id="update-banner" role="region" aria-label="${tx('VICE update')}" hidden></div>
               <div class="notice" id="notice" role="status" hidden></div>
               <div id="pane" role="tabpanel"></div>
             </div>
@@ -4432,7 +4525,9 @@ function mountShell(): void {
         <button type="button" class="btn sm" id="palette-reset-btn" data-action="palette-reset">${tx('Reset')}</button>
         <button type="button" class="btn sm primary" data-action="palette-copy">${icons.copy}<span>${tx('Copy CSS Tokens')}</span></button>
       </div>
-    </aside>`
+    </aside>
+
+    `
 }
 
 async function changeLanguage(value: string): Promise<void> {
@@ -4539,8 +4634,8 @@ async function main(): Promise<void> {
   // First start: open PC Setup once so new users see the recommended fixes.
   let setupSeen = true
   try {
-    setupSeen = localStorage.getItem('vodka.setupSeen') === '1'
-    localStorage.setItem('vodka.setupSeen', '1')
+    setupSeen = localStorage.getItem('vice.setupSeen') === '1'
+    localStorage.setItem('vice.setupSeen', '1')
   } catch {
     // No storage: skip the first-run jump.
   }

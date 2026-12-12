@@ -333,6 +333,15 @@ html[dir="rtl"] .console-empty {
   transition: background var(--dur) var(--ease), color var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 
+.nav-group-label {
+  margin: 12px 11px 5px;
+  color: var(--fg-subtle);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .nav-item:hover:not(:disabled) {
   background: var(--surface);
   color: var(--fg);
@@ -2682,6 +2691,152 @@ html[dir="rtl"] .link-btn[data-jump-settings="graphics"] > svg {
   transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
 }
 
+.help-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.help-page-intro {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+
+.help-page .card {
+  padding: 18px;
+}
+
+.tutorial-requirements {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0 0 18px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.tutorial-requirements svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+.tutorial-steps {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tutorial-step {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.tutorial-step-number {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tutorial-step h3 {
+  margin: 1px 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tutorial-step p {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.help-page-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.help-overlay-card {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+
+.help-overlay-card .help-shortcut {
+  border: 0;
+  padding: 0;
+}
+
+.help-overlay-card .help-shortcut > div {
+  min-width: 0;
+}
+
+.help-overlay-card .section-title {
+  margin: 0 0 5px;
+}
+
+.help-overlay-card p {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.help-shortcuts {
+  display: grid;
+  gap: 0;
+}
+
+.help-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: 12.5px;
+}
+
+.help-shortcut:last-child {
+  border-bottom: 0;
+}
+
+.help-shortcut kbd {
+  display: inline-flex;
+  min-width: 48px;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .rail-update-btn:hover:not(:disabled) {
   border-color: var(--border-strong);
   background: var(--surface);
@@ -2780,10 +2935,10 @@ html[dir="rtl"] .link-btn[data-jump-settings="graphics"] > svg {
 .update-banner-track.indeterminate .update-banner-fill {
   position: absolute;
   width: 35%;
-  animation: vodka-update-slide 1.2s ease-in-out infinite;
+  animation: vice-update-slide 1.2s ease-in-out infinite;
 }
 
-@keyframes vodka-update-slide {
+@keyframes vice-update-slide {
   0% { inset-inline-start: -35%; }
   100% { inset-inline-start: 100%; }
 }

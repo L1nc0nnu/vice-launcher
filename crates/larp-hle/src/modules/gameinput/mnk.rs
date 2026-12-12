@@ -12,7 +12,10 @@
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering::Acquire, Ordering::Relaxed, Ordering::Release};
+use std::sync::atomic::{
+    AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering::Acquire, Ordering::Relaxed,
+    Ordering::Release,
+};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -22,8 +25,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging as wm;
 
 use super::menumouse::UiMode;
 use super::{
-    A, B, DOWN, KeyState, LEFT, LEFT_SHOULDER, LEFT_STICK, MENU, PadState, RIGHT, RIGHT_SHOULDER, RIGHT_STICK, UP,
-    VIEW, X, Y,
+    A, B, DOWN, KeyState, LEFT, LEFT_SHOULDER, LEFT_STICK, MENU, PadState, RIGHT, RIGHT_SHOULDER,
+    RIGHT_STICK, UP, VIEW, X, Y,
 };
 use crate::native_actions::StickContext;
 use crate::vehicle::{AutoCenterMode, Seat};
@@ -86,7 +89,10 @@ fn button_message(message: u32, wparam: usize) -> Option<(u8, bool)> {
         // The high word of `wparam`: XBUTTON1 is Mouse4, XBUTTON2 Mouse5.
         wm::WM_XBUTTONDOWN | wm::WM_XBUTTONUP => {
             let which = ((wparam >> 16) & 0xffff) as u16;
-            (if which == 2 { 6 } else { 5 }, message == wm::WM_XBUTTONDOWN)
+            (
+                if which == 2 { 6 } else { 5 },
+                message == wm::WM_XBUTTONDOWN,
+            )
         }
         _ => return None,
     })
@@ -127,8 +133,18 @@ const BUTTONS: &[(&str, u32)] = &[
 ];
 /// The triggers, the left stick's four ways and the right stick's (look,
 /// beside the mouse).
-const AXES: [&str; 10] =
-    ["LT", "RT", "MoveLeft", "MoveRight", "MoveDown", "MoveUp", "LookLeft", "LookRight", "LookDown", "LookUp"];
+const AXES: [&str; 10] = [
+    "LT",
+    "RT",
+    "MoveLeft",
+    "MoveRight",
+    "MoveDown",
+    "MoveUp",
+    "LookLeft",
+    "LookRight",
+    "LookDown",
+    "LookUp",
+];
 
 /// The wheel as two pseudo virtual keys (0x0E and 0x0F are unassigned).
 const WHEEL_UP: u8 = 0x0E;
@@ -192,7 +208,10 @@ impl Wheel {
 
 fn wheel() -> MutexGuard<'static, Wheel> {
     static WHEEL: OnceLock<Mutex<Wheel>> = OnceLock::new();
-    WHEEL.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+    WHEEL
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
 }
 
 /// A `WM_MOUSEWHEEL` delta from the window procedure: counted while mouse
@@ -208,7 +227,10 @@ pub(crate) fn wheel_scroll(hwnd: HWND, delta: i32) {
 /// latching with live `GetAsyncKeyState` while respecting `SWALLOWED`, a click
 /// that brought the window to the front (`FOCUS_CLICK`) and UI focus).
 pub(crate) fn mouse_button_held(vk: u8) -> bool {
-    if !is_mouse_button(vk) || MENU_OPEN.load(Relaxed) || crate::mouselook::ui_mode() != UiMode::None {
+    if !is_mouse_button(vk)
+        || MENU_OPEN.load(Relaxed)
+        || crate::mouselook::ui_mode() != UiMode::None
+    {
         return false;
     }
     if larp_gpu::pipeline::holding_input() || ignored_buttons() & (1 << vk) != 0 {
@@ -244,7 +266,12 @@ pub(crate) struct AimSettings {
 
 impl Default for AimSettings {
     fn default() -> Self {
-        Self { native: true, sensitivity: None, invert_y: false, menus: true }
+        Self {
+            native: true,
+            sensitivity: None,
+            invert_y: false,
+            menus: true,
+        }
     }
 }
 
@@ -295,7 +322,10 @@ pub(crate) struct VehicleSettings {
 
 impl Default for VehicleSettings {
     fn default() -> Self {
-        Self { keyboard_driving: true, auto_center: AutoCenterMode::Auto }
+        Self {
+            keyboard_driving: true,
+            auto_center: AutoCenterMode::Auto,
+        }
     }
 }
 
@@ -319,7 +349,7 @@ impl Default for NativeActionSettings {
             headlights: b'H',
             quick_throw: b'G',
             switch_shoulder: b'X',
-            dive: 0x11, // Ctrl
+            dive: 0x11,     // Ctrl
             vehicle_aim: 2, // Mouse2
         }
     }
@@ -336,41 +366,251 @@ pub(crate) struct ControlMeta {
 }
 
 pub(crate) const CONTROLS: &[ControlMeta] = &[
-    ControlMeta { key: "MoveUp", aliases: &[], label: "Move / Gas (LS Up)", about: "Move forward on foot, accelerate in vehicles when KeyboardDriving=1.", default_text: "W" },
-    ControlMeta { key: "MoveDown", aliases: &[], label: "Back / Brake (LS Down)", about: "Move backward on foot, brake/reverse in vehicles when KeyboardDriving=1.", default_text: "S" },
-    ControlMeta { key: "MoveLeft", aliases: &[], label: "Strafe / Steer Left", about: "Left stick left.", default_text: "A" },
-    ControlMeta { key: "MoveRight", aliases: &[], label: "Strafe / Steer Right", about: "Left stick right.", default_text: "D" },
-    ControlMeta { key: "Sprint", aliases: &[], label: "Auto-Sprint (Optional)", about: "Optional dedicated sprint key while moving (uses SprintMode: tap/holda/click/hold). Default none since A = Shift, Enter.", default_text: "none" },
-    ControlMeta { key: "RT", aliases: &[], label: "Shoot / Right Trigger", about: "Right trigger (shoot on foot, throttle up in aircraft).", default_text: "Mouse1" },
-    ControlMeta { key: "LT", aliases: &[], label: "Aim / Left Trigger", about: "Left trigger (aim on foot, throttle down in aircraft).", default_text: "Mouse2" },
-    ControlMeta { key: "A", aliases: &[], label: "Sprint / Confirm (A)", about: "Xbox A button: sprint/run, swim faster, confirm in menus (Shift + Enter by default).", default_text: "Shift, Enter" },
-    ControlMeta { key: "B", aliases: &[], label: "Reload / Cancel (B)", about: "Xbox B button (reload, cancel/back).", default_text: "R, Backspace" },
-    ControlMeta { key: "X", aliases: &[], label: "Jump / Melee (X)", about: "Xbox X button (jump, climb, boat jump, Auto Drive, Camera 1/2/3 on Hold Down, drive-by weapon switch).", default_text: "Space, X" },
-    ControlMeta { key: "Y", aliases: &[], label: "Enter / Exit Vehicle (Y)", about: "Xbox Y button.", default_text: "F" },
-    ControlMeta { key: "LB", aliases: &[], label: "Weapon Wheel / Loadout (LB)", about: "Xbox Left Bumper.", default_text: "Tab" },
-    ControlMeta { key: "RB", aliases: &[], label: "Cover / Car Fire (RB)", about: "Xbox Right Bumper.", default_text: "Q, Mouse5" },
-    ControlMeta { key: "LS", aliases: &[], label: "Crouch / Horn (LS)", about: "Xbox Left Stick click (crouch on foot, horn in vehicles, gear in aircraft).", default_text: "Ctrl" },
-    ControlMeta { key: "RS", aliases: &[], label: "Look Behind (RS)", about: "Xbox Right Stick click.", default_text: "C, Mouse3" },
-    ControlMeta { key: "Focus", aliases: &[], label: "Focus / Special (LS+RS)", about: "1-button LS + RS press simultaneously.", default_text: "CapsLock, Mouse4" },
-    ControlMeta { key: "Menu", aliases: &[], label: "Pause / Menu (Start)", about: "Open pause menu.", default_text: "Esc" },
-    ControlMeta { key: "View", aliases: &[], label: "Camera / Map (View)", about: "Cycle camera distance or open map in aircraft.", default_text: "V" },
-    ControlMeta { key: "DpadUp", aliases: &[], label: "D-Pad Up (Phone)", about: "D-Pad Up / Cellphone.", default_text: "Up" },
-    ControlMeta { key: "DpadDown", aliases: &[], label: "D-Pad Down", about: "D-Pad Down / Quick Navigation.", default_text: "Down" },
-    ControlMeta { key: "DpadLeft", aliases: &[], label: "D-Pad Left", about: "D-Pad Left / Vehicle Menu.", default_text: "Left" },
-    ControlMeta { key: "DpadRight", aliases: &[], label: "D-Pad Right / Interact", about: "D-Pad Right / Context Interact / Partner Menu.", default_text: "E, Right" },
-    ControlMeta { key: "Handbrake", aliases: &[], label: "Driving Handbrake (A)", about: "Land-vehicle handbrake when KeyboardDriving=1 (boats keep Space=X to jump).", default_text: "Space" },
-    ControlMeta { key: "AircraftYawLeft", aliases: &["aircraft_yaw_left", "YawLeft"], label: "Aircraft Yaw Left (X)", about: "Yaw left in aircraft when KeyboardDriving=1 (Space fires RB when Q is yaw).", default_text: "Q" },
-    ControlMeta { key: "AircraftYawRight", aliases: &["aircraft_yaw_right", "YawRight"], label: "Aircraft Yaw Right (B)", about: "Yaw right in aircraft when KeyboardDriving=1 (default E; Delete disables).", default_text: "E" },
-    ControlMeta { key: "Headlights", aliases: &["headlights"], label: "Vehicle Headlights (Native)", about: "Native PC headlights toggle in cars without ducking (requires NativeActions=1).", default_text: "H" },
-    ControlMeta { key: "QuickThrow", aliases: &["quick_throw"], label: "Quick Throw / Detonate", about: "Native PC quick-throw while aiming and detonate explosives (requires NativeActions=1).", default_text: "G" },
-    ControlMeta { key: "SwitchShoulder", aliases: &["switch_shoulder"], label: "Switch Shoulder (Aiming)", about: "Native PC camera shoulder swap while aiming on foot without jumping (requires NativeActions=1).", default_text: "X" },
-    ControlMeta { key: "Dive", aliases: &["dive"], label: "Swim Dive (Native)", about: "Native PC underwater dive key while swimming (requires NativeActions=1).", default_text: "Ctrl" },
-    ControlMeta { key: "VehicleAim", aliases: &["vehicle_aim"], label: "Vehicle Drive-By Aim", about: "Native PC car/boat drive-by aim without braking or opening Weapon Wheel (requires NativeActions=1).", default_text: "Mouse2" },
-    ControlMeta { key: "RightStickMouse", aliases: &["right_stick_mouse"], label: "Mouse -> Right Stick", about: "Hold under NativeAim=1 for a steady 360-degree Right Stick with mouse (hotwiring/lockpicking/fishing).", default_text: "Alt" },
-    ControlMeta { key: "LookUp", aliases: &[], label: "Right Stick Up (Minigame)", about: "Keyboard Right Stick up fallback (hotwiring/lockpicking; yields W/S back to Left Stick in vehicles).", default_text: "I" },
-    ControlMeta { key: "LookDown", aliases: &[], label: "Right Stick Down (Minigame)", about: "Keyboard Right Stick down fallback (hotwiring/lockpicking).", default_text: "K" },
-    ControlMeta { key: "LookLeft", aliases: &[], label: "Right Stick Left (Minigame)", about: "Keyboard Right Stick left fallback (hotwiring/lockpicking).", default_text: "J" },
-    ControlMeta { key: "LookRight", aliases: &[], label: "Right Stick Right (Minigame)", about: "Keyboard Right Stick right fallback (hotwiring/lockpicking).", default_text: "L" },
+    ControlMeta {
+        key: "MoveUp",
+        aliases: &[],
+        label: "Move / Gas (LS Up)",
+        about: "Move forward on foot, accelerate in vehicles when KeyboardDriving=1.",
+        default_text: "W",
+    },
+    ControlMeta {
+        key: "MoveDown",
+        aliases: &[],
+        label: "Back / Brake (LS Down)",
+        about: "Move backward on foot, brake/reverse in vehicles when KeyboardDriving=1.",
+        default_text: "S",
+    },
+    ControlMeta {
+        key: "MoveLeft",
+        aliases: &[],
+        label: "Strafe / Steer Left",
+        about: "Left stick left.",
+        default_text: "A",
+    },
+    ControlMeta {
+        key: "MoveRight",
+        aliases: &[],
+        label: "Strafe / Steer Right",
+        about: "Left stick right.",
+        default_text: "D",
+    },
+    ControlMeta {
+        key: "Sprint",
+        aliases: &[],
+        label: "Auto-Sprint (Optional)",
+        about: "Optional dedicated sprint key while moving (uses SprintMode: tap/holda/click/hold). Default none since A = Shift, Enter.",
+        default_text: "none",
+    },
+    ControlMeta {
+        key: "RT",
+        aliases: &[],
+        label: "Shoot / Right Trigger",
+        about: "Right trigger (shoot on foot, throttle up in aircraft).",
+        default_text: "Mouse1",
+    },
+    ControlMeta {
+        key: "LT",
+        aliases: &[],
+        label: "Aim / Left Trigger",
+        about: "Left trigger (aim on foot, throttle down in aircraft).",
+        default_text: "Mouse2",
+    },
+    ControlMeta {
+        key: "A",
+        aliases: &[],
+        label: "Sprint / Confirm (A)",
+        about: "Xbox A button: sprint/run, swim faster, confirm in menus (Shift + Enter by default).",
+        default_text: "Shift, Enter",
+    },
+    ControlMeta {
+        key: "B",
+        aliases: &[],
+        label: "Reload / Cancel (B)",
+        about: "Xbox B button (reload, cancel/back).",
+        default_text: "R, Backspace",
+    },
+    ControlMeta {
+        key: "X",
+        aliases: &[],
+        label: "Jump / Melee (X)",
+        about: "Xbox X button (jump, climb, boat jump, Auto Drive, Camera 1/2/3 on Hold Down, drive-by weapon switch).",
+        default_text: "Space, X",
+    },
+    ControlMeta {
+        key: "Y",
+        aliases: &[],
+        label: "Enter / Exit Vehicle (Y)",
+        about: "Xbox Y button.",
+        default_text: "F",
+    },
+    ControlMeta {
+        key: "LB",
+        aliases: &[],
+        label: "Weapon Wheel / Loadout (LB)",
+        about: "Xbox Left Bumper.",
+        default_text: "Tab",
+    },
+    ControlMeta {
+        key: "RB",
+        aliases: &[],
+        label: "Cover / Car Fire (RB)",
+        about: "Xbox Right Bumper.",
+        default_text: "Q, Mouse5",
+    },
+    ControlMeta {
+        key: "LS",
+        aliases: &[],
+        label: "Crouch / Horn (LS)",
+        about: "Xbox Left Stick click (crouch on foot, horn in vehicles, gear in aircraft).",
+        default_text: "Ctrl",
+    },
+    ControlMeta {
+        key: "RS",
+        aliases: &[],
+        label: "Look Behind (RS)",
+        about: "Xbox Right Stick click.",
+        default_text: "C, Mouse3",
+    },
+    ControlMeta {
+        key: "Focus",
+        aliases: &[],
+        label: "Focus / Special (LS+RS)",
+        about: "1-button LS + RS press simultaneously.",
+        default_text: "CapsLock, Mouse4",
+    },
+    ControlMeta {
+        key: "Menu",
+        aliases: &[],
+        label: "Pause / Menu (Start)",
+        about: "Open pause menu.",
+        default_text: "Esc",
+    },
+    ControlMeta {
+        key: "View",
+        aliases: &[],
+        label: "Camera / Map (View)",
+        about: "Cycle camera distance or open map in aircraft.",
+        default_text: "V",
+    },
+    ControlMeta {
+        key: "DpadUp",
+        aliases: &[],
+        label: "D-Pad Up (Phone)",
+        about: "D-Pad Up / Cellphone.",
+        default_text: "Up",
+    },
+    ControlMeta {
+        key: "DpadDown",
+        aliases: &[],
+        label: "D-Pad Down",
+        about: "D-Pad Down / Quick Navigation.",
+        default_text: "Down",
+    },
+    ControlMeta {
+        key: "DpadLeft",
+        aliases: &[],
+        label: "D-Pad Left",
+        about: "D-Pad Left / Vehicle Menu.",
+        default_text: "Left",
+    },
+    ControlMeta {
+        key: "DpadRight",
+        aliases: &[],
+        label: "D-Pad Right / Interact",
+        about: "D-Pad Right / Context Interact / Partner Menu.",
+        default_text: "E, Right",
+    },
+    ControlMeta {
+        key: "Handbrake",
+        aliases: &[],
+        label: "Driving Handbrake (A)",
+        about: "Land-vehicle handbrake when KeyboardDriving=1 (boats keep Space=X to jump).",
+        default_text: "Space",
+    },
+    ControlMeta {
+        key: "AircraftYawLeft",
+        aliases: &["aircraft_yaw_left", "YawLeft"],
+        label: "Aircraft Yaw Left (X)",
+        about: "Yaw left in aircraft when KeyboardDriving=1 (Space fires RB when Q is yaw).",
+        default_text: "Q",
+    },
+    ControlMeta {
+        key: "AircraftYawRight",
+        aliases: &["aircraft_yaw_right", "YawRight"],
+        label: "Aircraft Yaw Right (B)",
+        about: "Yaw right in aircraft when KeyboardDriving=1 (default E; Delete disables).",
+        default_text: "E",
+    },
+    ControlMeta {
+        key: "Headlights",
+        aliases: &["headlights"],
+        label: "Vehicle Headlights (Native)",
+        about: "Native PC headlights toggle in cars without ducking (requires NativeActions=1).",
+        default_text: "H",
+    },
+    ControlMeta {
+        key: "QuickThrow",
+        aliases: &["quick_throw"],
+        label: "Quick Throw / Detonate",
+        about: "Native PC quick-throw while aiming and detonate explosives (requires NativeActions=1).",
+        default_text: "G",
+    },
+    ControlMeta {
+        key: "SwitchShoulder",
+        aliases: &["switch_shoulder"],
+        label: "Switch Shoulder (Aiming)",
+        about: "Native PC camera shoulder swap while aiming on foot without jumping (requires NativeActions=1).",
+        default_text: "X",
+    },
+    ControlMeta {
+        key: "Dive",
+        aliases: &["dive"],
+        label: "Swim Dive (Native)",
+        about: "Native PC underwater dive key while swimming (requires NativeActions=1).",
+        default_text: "Ctrl",
+    },
+    ControlMeta {
+        key: "VehicleAim",
+        aliases: &["vehicle_aim"],
+        label: "Vehicle Drive-By Aim",
+        about: "Native PC car/boat drive-by aim without braking or opening Weapon Wheel (requires NativeActions=1).",
+        default_text: "Mouse2",
+    },
+    ControlMeta {
+        key: "RightStickMouse",
+        aliases: &["right_stick_mouse"],
+        label: "Mouse -> Right Stick",
+        about: "Hold under NativeAim=1 for a steady 360-degree Right Stick with mouse (hotwiring/lockpicking/fishing).",
+        default_text: "Alt",
+    },
+    ControlMeta {
+        key: "LookUp",
+        aliases: &[],
+        label: "Right Stick Up (Minigame)",
+        about: "Keyboard Right Stick up fallback (hotwiring/lockpicking; yields W/S back to Left Stick in vehicles).",
+        default_text: "I",
+    },
+    ControlMeta {
+        key: "LookDown",
+        aliases: &[],
+        label: "Right Stick Down (Minigame)",
+        about: "Keyboard Right Stick down fallback (hotwiring/lockpicking).",
+        default_text: "K",
+    },
+    ControlMeta {
+        key: "LookLeft",
+        aliases: &[],
+        label: "Right Stick Left (Minigame)",
+        about: "Keyboard Right Stick left fallback (hotwiring/lockpicking).",
+        default_text: "J",
+    },
+    ControlMeta {
+        key: "LookRight",
+        aliases: &[],
+        label: "Right Stick Right (Minigame)",
+        about: "Keyboard Right Stick right fallback (hotwiring/lockpicking).",
+        default_text: "L",
+    },
 ];
 
 // Native look's default when a live edit removes AimSensitivity.
@@ -452,7 +692,10 @@ fn flag(input: &str) -> Option<bool> {
 }
 
 fn is_unbound(input: &str) -> bool {
-    matches!(input.trim().to_ascii_lowercase().as_str(), "" | "none" | "unbound" | "off")
+    matches!(
+        input.trim().to_ascii_lowercase().as_str(),
+        "" | "none" | "unbound" | "off"
+    )
 }
 
 struct Bindings {
@@ -486,7 +729,9 @@ fn key(name: &str) -> Option<u8> {
         return Some(name.as_bytes()[0]);
     }
     if let Some(hex) = name.strip_prefix("0X") {
-        return u8::from_str_radix(hex, 16).ok().filter(|v| *v > 0 && *v < 255);
+        return u8::from_str_radix(hex, 16)
+            .ok()
+            .filter(|v| *v > 0 && *v < 255);
     }
     Some(match name.as_str() {
         "MOUSE1" | "LMB" | "LEFTMOUSE" => 1,
@@ -690,13 +935,24 @@ fn parse_bindings(file: &str, live: bool) -> Result<Bindings, String> {
             continue;
         }
         if out.eq_ignore_ascii_case("Sensitivity") {
-            b.sensitivity =
-                input.trim().parse::<f32>().ok().filter(|s| s.is_finite() && *s > 0.0).ok_or_else(err)?;
+            b.sensitivity = input
+                .trim()
+                .parse::<f32>()
+                .ok()
+                .filter(|s| s.is_finite() && *s > 0.0)
+                .ok_or_else(err)?;
             continue;
         }
-        if out.eq_ignore_ascii_case("AimSensitivity") || out.eq_ignore_ascii_case("MouseSensitivity") {
+        if out.eq_ignore_ascii_case("AimSensitivity")
+            || out.eq_ignore_ascii_case("MouseSensitivity")
+        {
             b.aim.sensitivity = Some(
-                input.trim().parse::<f32>().ok().filter(|s| s.is_finite() && *s > 0.0).ok_or_else(err)?,
+                input
+                    .trim()
+                    .parse::<f32>()
+                    .ok()
+                    .filter(|s| s.is_finite() && *s > 0.0)
+                    .ok_or_else(err)?,
             );
             continue;
         }
@@ -720,11 +976,15 @@ fn parse_bindings(file: &str, live: bool) -> Result<Bindings, String> {
             b.prompts = PromptMode::parse(input).ok_or_else(err)?;
             continue;
         }
-        if out.eq_ignore_ascii_case("KeyboardDriving") || out.eq_ignore_ascii_case("keyboard_driving") {
+        if out.eq_ignore_ascii_case("KeyboardDriving")
+            || out.eq_ignore_ascii_case("keyboard_driving")
+        {
             b.vehicle.keyboard_driving = flag(input).ok_or_else(err)?;
             continue;
         }
-        if out.eq_ignore_ascii_case("VehicleAutoCenter") || out.eq_ignore_ascii_case("vehicle_auto_center") {
+        if out.eq_ignore_ascii_case("VehicleAutoCenter")
+            || out.eq_ignore_ascii_case("vehicle_auto_center")
+        {
             b.vehicle.auto_center = AutoCenterMode::parse(input).ok_or_else(err)?;
             continue;
         }
@@ -732,28 +992,51 @@ fn parse_bindings(file: &str, live: bool) -> Result<Bindings, String> {
             b.native_actions.enabled = flag(input).ok_or_else(err)?;
             continue;
         }
-        if out.eq_ignore_ascii_case("WheelWeaponSwitch") || out.eq_ignore_ascii_case("wheel_weapon_switch") {
+        if out.eq_ignore_ascii_case("WheelWeaponSwitch")
+            || out.eq_ignore_ascii_case("wheel_weapon_switch")
+        {
             b.native_actions.wheel_weapon_switch = flag(input).ok_or_else(err)?;
             continue;
         }
         if out.eq_ignore_ascii_case("Headlights") || out.eq_ignore_ascii_case("headlights") {
-            b.native_actions.headlights = if is_unbound(input) { 0 } else { key(input).ok_or_else(err)? };
+            b.native_actions.headlights = if is_unbound(input) {
+                0
+            } else {
+                key(input).ok_or_else(err)?
+            };
             continue;
         }
         if out.eq_ignore_ascii_case("QuickThrow") || out.eq_ignore_ascii_case("quick_throw") {
-            b.native_actions.quick_throw = if is_unbound(input) { 0 } else { key(input).ok_or_else(err)? };
+            b.native_actions.quick_throw = if is_unbound(input) {
+                0
+            } else {
+                key(input).ok_or_else(err)?
+            };
             continue;
         }
-        if out.eq_ignore_ascii_case("SwitchShoulder") || out.eq_ignore_ascii_case("switch_shoulder") {
-            b.native_actions.switch_shoulder = if is_unbound(input) { 0 } else { key(input).ok_or_else(err)? };
+        if out.eq_ignore_ascii_case("SwitchShoulder") || out.eq_ignore_ascii_case("switch_shoulder")
+        {
+            b.native_actions.switch_shoulder = if is_unbound(input) {
+                0
+            } else {
+                key(input).ok_or_else(err)?
+            };
             continue;
         }
         if out.eq_ignore_ascii_case("Dive") || out.eq_ignore_ascii_case("dive") {
-            b.native_actions.dive = if is_unbound(input) { 0 } else { key(input).ok_or_else(err)? };
+            b.native_actions.dive = if is_unbound(input) {
+                0
+            } else {
+                key(input).ok_or_else(err)?
+            };
             continue;
         }
         if out.eq_ignore_ascii_case("VehicleAim") || out.eq_ignore_ascii_case("vehicle_aim") {
-            b.native_actions.vehicle_aim = if is_unbound(input) { 0 } else { key(input).ok_or_else(err)? };
+            b.native_actions.vehicle_aim = if is_unbound(input) {
+                0
+            } else {
+                key(input).ok_or_else(err)?
+            };
             continue;
         }
         if out.eq_ignore_ascii_case("Focus") {
@@ -762,45 +1045,76 @@ fn parse_bindings(file: &str, live: bool) -> Result<Bindings, String> {
                 focus_explicit = true;
             }
             if !is_unbound(input) {
-                let keys = input.split(',').map(|k| key(k).ok_or_else(err)).collect::<Result<Vec<_>, _>>()?;
+                let keys = input
+                    .split(',')
+                    .map(|k| key(k).ok_or_else(err))
+                    .collect::<Result<Vec<_>, _>>()?;
                 b.focus.extend(keys);
             }
             continue;
         }
         if out.eq_ignore_ascii_case("Handbrake") {
-            b.handbrake = if is_unbound(input) { 0 } else { key(input).ok_or_else(err)? };
+            b.handbrake = if is_unbound(input) {
+                0
+            } else {
+                key(input).ok_or_else(err)?
+            };
             continue;
         }
         if out.eq_ignore_ascii_case("AircraftYawLeft")
             || out.eq_ignore_ascii_case("aircraft_yaw_left")
             || out.eq_ignore_ascii_case("YawLeft")
         {
-            b.aircraft_yaw_left = if is_unbound(input) { 0 } else { key(input).ok_or_else(err)? };
+            b.aircraft_yaw_left = if is_unbound(input) {
+                0
+            } else {
+                key(input).ok_or_else(err)?
+            };
             continue;
         }
         if out.eq_ignore_ascii_case("AircraftYawRight")
             || out.eq_ignore_ascii_case("aircraft_yaw_right")
             || out.eq_ignore_ascii_case("YawRight")
         {
-            b.aircraft_yaw_right = if is_unbound(input) { 0 } else { key(input).ok_or_else(err)? };
+            b.aircraft_yaw_right = if is_unbound(input) {
+                0
+            } else {
+                key(input).ok_or_else(err)?
+            };
             continue;
         }
-        if out.eq_ignore_ascii_case("RightStickMouse") || out.eq_ignore_ascii_case("right_stick_mouse") {
-            b.right_stick_mouse = if is_unbound(input) { 0 } else { key(input).ok_or_else(err)? };
+        if out.eq_ignore_ascii_case("RightStickMouse")
+            || out.eq_ignore_ascii_case("right_stick_mouse")
+        {
+            b.right_stick_mouse = if is_unbound(input) {
+                0
+            } else {
+                key(input).ok_or_else(err)?
+            };
             continue;
         }
         let target_is_sprint = out.eq_ignore_ascii_case("Sprint");
-        let target_btn = BUTTONS.iter().find(|(name, _)| name.eq_ignore_ascii_case(out)).map(|(_, bit)| *bit);
+        let target_btn = BUTTONS
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(out))
+            .map(|(_, bit)| *bit);
         let target_axis = AXES.iter().position(|s| s.eq_ignore_ascii_case(out));
         if !target_is_sprint && target_btn.is_none() && target_axis.is_none() {
             recognized -= 1;
-            tracing::warn!(line = i + 1, key = out, "bindings.ini: ignoring unknown key");
+            tracing::warn!(
+                line = i + 1,
+                key = out,
+                "bindings.ini: ignoring unknown key"
+            );
             continue;
         }
         let keys = if is_unbound(input) {
             Vec::new()
         } else {
-            input.split(',').map(|k| key(k).ok_or_else(err)).collect::<Result<Vec<_>, _>>()?
+            input
+                .split(',')
+                .map(|k| key(k).ok_or_else(err))
+                .collect::<Result<Vec<_>, _>>()?
         };
         if target_is_sprint {
             b.sprint.extend(keys);
@@ -842,7 +1156,11 @@ fn resolve_bindings_path(
     let in_bin_dir = exe_dir
         .and_then(|d| d.file_name())
         .is_some_and(|n| n.eq_ignore_ascii_case("bin"));
-    let parent_root = if in_bin_dir { exe_dir.and_then(|d| d.parent()) } else { None };
+    let parent_root = if in_bin_dir {
+        exe_dir.and_then(|d| d.parent())
+    } else {
+        None
+    };
     let mut candidates: Vec<PathBuf> = Vec::with_capacity(4);
     if let Some(root) = parent_root {
         candidates.push(root.join("bindings.ini"));
@@ -882,7 +1200,9 @@ fn fallback_base() -> Option<PathBuf> {
 
 fn configured_path() -> (PathBuf, bool) {
     let env_path = std::env::var_os("LARP_MNK_BINDINGS").map(PathBuf::from);
-    let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf));
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf));
     resolve_bindings_path(env_path, exe_dir.as_deref(), fallback_base().as_deref())
 }
 
@@ -1099,7 +1419,8 @@ pub fn prompt_mode() -> PromptMode {
         if !exists {
             return PromptMode::Auto;
         }
-        std::fs::read_to_string(path).ok()
+        std::fs::read_to_string(path)
+            .ok()
             .and_then(|text| parse(&text).ok())
             .map_or(PromptMode::Auto, |b| controller_prompts(&b))
     })
@@ -1140,13 +1461,14 @@ fn bound_keys_of(b: &Bindings) -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
         )
     };
     let axis = |idx: usize| -> Vec<u8> { dedup(b.axes[idx].clone()) };
-    let a_keys = if !b.sprint.is_empty() && matches!(b.sprint_mode, SprintMode::TapA | SprintMode::HoldA) {
-        let mut combined = b.sprint.clone();
-        combined.extend(btn(A));
-        dedup(combined)
-    } else {
-        btn(A)
-    };
+    let a_keys =
+        if !b.sprint.is_empty() && matches!(b.sprint_mode, SprintMode::TapA | SprintMode::HoldA) {
+            let mut combined = b.sprint.clone();
+            combined.extend(btn(A));
+            dedup(combined)
+        } else {
+            btn(A)
+        };
     vec![
         (C::Menu, btn(MENU)),
         (C::View, btn(VIEW)),
@@ -1182,8 +1504,17 @@ pub(crate) fn aim_sensitivity() -> f32 {
 }
 
 pub(crate) fn set_aim_sensitivity(rad: f32) -> Result<PathBuf, String> {
-    let clamped = if rad.is_finite() { rad } else { DEFAULT_AIM_SENSITIVITY }.clamp(0.00005, 0.05);
-    mutate_key("AimSensitivity", &["MouseSensitivity"], &clamped.to_string())
+    let clamped = if rad.is_finite() {
+        rad
+    } else {
+        DEFAULT_AIM_SENSITIVITY
+    }
+    .clamp(0.00005, 0.05);
+    mutate_key(
+        "AimSensitivity",
+        &["MouseSensitivity"],
+        &clamped.to_string(),
+    )
 }
 
 pub(crate) fn stick_sensitivity() -> f32 {
@@ -1216,7 +1547,11 @@ pub(crate) fn keyboard_driving_setting() -> bool {
 }
 
 pub(crate) fn set_keyboard_driving(on: bool) -> Result<PathBuf, String> {
-    mutate_key("KeyboardDriving", &["keyboard_driving"], if on { "1" } else { "0" })
+    mutate_key(
+        "KeyboardDriving",
+        &["keyboard_driving"],
+        if on { "1" } else { "0" },
+    )
 }
 
 pub(crate) fn vehicle_auto_center_mode() -> AutoCenterMode {
@@ -1232,7 +1567,11 @@ pub(crate) fn native_actions_enabled() -> bool {
 }
 
 pub(crate) fn set_native_actions_enabled(on: bool) -> Result<PathBuf, String> {
-    mutate_key("NativeActions", &["native_actions"], if on { "1" } else { "0" })
+    mutate_key(
+        "NativeActions",
+        &["native_actions"],
+        if on { "1" } else { "0" },
+    )
 }
 
 pub(crate) fn wheel_weapon_switch_enabled() -> bool {
@@ -1240,7 +1579,11 @@ pub(crate) fn wheel_weapon_switch_enabled() -> bool {
 }
 
 pub(crate) fn set_wheel_weapon_switch_enabled(on: bool) -> Result<PathBuf, String> {
-    mutate_key("WheelWeaponSwitch", &["wheel_weapon_switch"], if on { "1" } else { "0" })
+    mutate_key(
+        "WheelWeaponSwitch",
+        &["wheel_weapon_switch"],
+        if on { "1" } else { "0" },
+    )
 }
 
 pub(crate) fn format_binding(control_key: &str) -> String {
@@ -1251,11 +1594,19 @@ pub(crate) fn format_binding(control_key: &str) -> String {
         if vks.is_empty() {
             "(unbound)".to_owned()
         } else {
-            vks.iter().copied().map(vk_name).collect::<Vec<_>>().join(", ")
+            vks.iter()
+                .copied()
+                .map(vk_name)
+                .collect::<Vec<_>>()
+                .join(", ")
         }
     };
     let fmt_one = |vk: u8| -> String {
-        if vk == 0 { "(unbound)".to_owned() } else { vk_name(vk) }
+        if vk == 0 {
+            "(unbound)".to_owned()
+        } else {
+            vk_name(vk)
+        }
     };
     if control_key.eq_ignore_ascii_case("Sprint") {
         return fmt_list(&b.sprint);
@@ -1290,11 +1641,22 @@ pub(crate) fn format_binding(control_key: &str) -> String {
     if control_key.eq_ignore_ascii_case("RightStickMouse") {
         return fmt_one(b.right_stick_mouse);
     }
-    if let Some((_, bit)) = BUTTONS.iter().find(|(n, _)| n.eq_ignore_ascii_case(control_key)) {
-        let vks: Vec<u8> = b.buttons.iter().filter(|&&(_, bt)| bt == *bit).map(|&(vk, _)| vk).collect();
+    if let Some((_, bit)) = BUTTONS
+        .iter()
+        .find(|(n, _)| n.eq_ignore_ascii_case(control_key))
+    {
+        let vks: Vec<u8> = b
+            .buttons
+            .iter()
+            .filter(|&&(_, bt)| bt == *bit)
+            .map(|&(vk, _)| vk)
+            .collect();
         return fmt_list(&vks);
     }
-    if let Some(idx) = AXES.iter().position(|n| n.eq_ignore_ascii_case(control_key)) {
+    if let Some(idx) = AXES
+        .iter()
+        .position(|n| n.eq_ignore_ascii_case(control_key))
+    {
         return fmt_list(&b.axes[idx]);
     }
     "(unknown)".to_owned()
@@ -1343,14 +1705,22 @@ struct Mouse {
 
 fn mouse() -> MutexGuard<'static, Mouse> {
     static STATE: OnceLock<Mutex<Mouse>> = OnceLock::new();
-    STATE.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+    STATE
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
 }
 
 /// The cursor's displacement from the client area's centre, and the cursor
 /// put back there; `None` without the focus, or with the cursor outside
 /// the client area before the look has it.
 fn recenter(hwnd: HWND, centered: bool) -> Option<[i32; 2]> {
-    let mut rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    let mut rect = RECT {
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+    };
     let mut cursor = POINT { x: 0, y: 0 };
     // SAFETY: plain Win32 queries on a window of this process.
     unsafe {
@@ -1358,7 +1728,10 @@ fn recenter(hwnd: HWND, centered: bool) -> Option<[i32; 2]> {
             return None;
         }
         let mut top_left = POINT { x: 0, y: 0 };
-        let mut bottom_right = POINT { x: rect.right, y: rect.bottom };
+        let mut bottom_right = POINT {
+            x: rect.right,
+            y: rect.bottom,
+        };
         if windows_sys::Win32::Graphics::Gdi::ClientToScreen(hwnd, &mut top_left) == 0
             || windows_sys::Win32::Graphics::Gdi::ClientToScreen(hwnd, &mut bottom_right) == 0
             || wm::GetCursorPos(&mut cursor) == 0
@@ -1368,7 +1741,10 @@ fn recenter(hwnd: HWND, centered: bool) -> Option<[i32; 2]> {
         }
         // Not pulled from the title bar or outside before the look has it.
         if !centered
-            && (cursor.x < top_left.x || cursor.x >= bottom_right.x || cursor.y < top_left.y || cursor.y >= bottom_right.y)
+            && (cursor.x < top_left.x
+                || cursor.x >= bottom_right.x
+                || cursor.y < top_left.y
+                || cursor.y >= bottom_right.y)
         {
             return None;
         }
@@ -1390,7 +1766,10 @@ impl Mouse {
             self.last_motion = Some(now);
             crate::vehicle::note_mouse_motion();
         }
-        if self.last_motion.is_none_or(|t| now.duration_since(t) >= Duration::from_millis(40)) {
+        if self
+            .last_motion
+            .is_none_or(|t| now.duration_since(t) >= Duration::from_millis(40))
+        {
             self.velocity = [0.0; 2];
             self.stick = [0.0; 2];
             return;
@@ -1399,7 +1778,11 @@ impl Mouse {
         let weight = 1.0 - (-seconds / 0.020).exp();
         // Velocity filtered before it is limited: clamping bursts first
         // loses motion at low frame rates.
-        for (v, d) in self.velocity.iter_mut().zip([delta[0] as f32, -(delta[1] as f32)]) {
+        for (v, d) in self
+            .velocity
+            .iter_mut()
+            .zip([delta[0] as f32, -(delta[1] as f32)])
+        {
             let target = d * sensitivity * 0.008 / seconds;
             *v += weight * (target - *v);
         }
@@ -1431,7 +1814,11 @@ impl Mouse {
 
 fn normalize_unit_circle(x: f32, y: f32) -> (f32, f32) {
     let len = x.hypot(y);
-    if len > 1.0 { (x / len, y / len) } else { (x, y) }
+    if len > 1.0 {
+        (x / len, y / len)
+    } else {
+        (x, y)
+    }
 }
 
 /// Evaluates the virtual gamepad state for the current seat, UI mode, and held keys.
@@ -1479,18 +1866,14 @@ fn eval_pad(
     // While aiming on foot with `NativeActions = 1`, suppress the `SwitchShoulder` key
     // (default `X`) from pressing Xbox pad buttons (e.g. `X = Space, X`) so it only fires
     // native `INPUT_SWITCH_SHOULDER` without jumping/rolling/reloading.
-    let aiming_on_foot = in_world
-        && seat == Seat::None
-        && !radial_wheel
-        && b.axes[0].iter().copied().any(&held);
-    let suppress_shoulder_vk = if aiming_on_foot
-        && b.native_actions.enabled
-        && b.native_actions.switch_shoulder != 0
-    {
-        b.native_actions.switch_shoulder
-    } else {
-        0
-    };
+    let aiming_on_foot =
+        in_world && seat == Seat::None && !radial_wheel && b.axes[0].iter().copied().any(&held);
+    let suppress_shoulder_vk =
+        if aiming_on_foot && b.native_actions.enabled && b.native_actions.switch_shoulder != 0 {
+            b.native_actions.switch_shoulder
+        } else {
+            0
+        };
 
     let mut buttons = b
         .buttons
@@ -1524,7 +1907,11 @@ fn eval_pad(
     }
 
     let axis_any = |vks: &[u8], skip_vk: &[u8]| -> f32 {
-        u8::from(vks.iter().copied().any(|vk| !skip_vk.contains(&vk) && held(vk))) as f32
+        u8::from(
+            vks.iter()
+                .copied()
+                .any(|vk| !skip_vk.contains(&vk) && held(vk)),
+        ) as f32
     };
     let yaw_skip = [yaw_left_vk, yaw_right_vk];
     let lt_base = axis_any(&b.axes[0], if piloting { &yaw_skip } else { &[] });
@@ -1580,8 +1967,16 @@ fn eval_pad(
         left_x,
         left_y,
         // Keyboard look keys override the mouse while held; normalized to unit circle.
-        right_x: if look_x != 0.0 || look_y != 0.0 { look_x } else { mouse_stick[0] },
-        right_y: if look_x != 0.0 || look_y != 0.0 { look_y } else { mouse_stick[1] },
+        right_x: if look_x != 0.0 || look_y != 0.0 {
+            look_x
+        } else {
+            mouse_stick[0]
+        },
+        right_y: if look_x != 0.0 || look_y != 0.0 {
+            look_y
+        } else {
+            mouse_stick[1]
+        },
     }
 }
 
@@ -1617,7 +2012,10 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
         return Some(PadState::default());
     }
     if m.window != hwnd as usize {
-        *m = Mouse { window: hwnd as usize, ..Default::default() };
+        *m = Mouse {
+            window: hwnd as usize,
+            ..Default::default()
+        };
     }
     // The mouse buttons held now, a bit per virtual key.
     // SAFETY: plain Win32 queries.
@@ -1654,9 +2052,13 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
     let ms = now.duration_since(*START.get_or_init(|| now)).as_millis() as u64;
     let wheel_key = wheel().poll(ms);
     let held = |vk: u8| match vk {
-        _ if ui != UiMode::None && (is_mouse_button(vk) || vk == WHEEL_UP || vk == WHEEL_DOWN) => false,
+        _ if ui != UiMode::None && (is_mouse_button(vk) || vk == WHEEL_UP || vk == WHEEL_DOWN) => {
+            false
+        }
         WHEEL_UP | WHEEL_DOWN => wheel_key == Some(vk),
-        _ if is_mouse_button(vk) => swallowed & (1 << vk) == 0 && (latched(vk) || physical & (1 << vk) != 0),
+        _ if is_mouse_button(vk) => {
+            swallowed & (1 << vk) == 0 && (latched(vk) || physical & (1 << vk) != 0)
+        }
         _ => key_held(keys, vk),
     };
 
@@ -1676,9 +2078,8 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
     // holding `RightStickMouse` (`Alt`), or during a locked-camera minigame
     // (hotwiring / lockpicking / fishing), the mouse drives a positional 360°
     // virtual right stick that holds its exact angle steady when you stop moving.
-    let native_eligible = crate::mouselook::installed()
-        && crate::mouselook::menu_or_paused().is_none()
-        && !unlocked;
+    let native_eligible =
+        crate::mouselook::installed() && crate::mouselook::menu_or_paused().is_none() && !unlocked;
     crate::mouselook::set_captured(hwnd, native_eligible);
     let radial_wheel = crate::mouselook::radial_wheel_active();
     let rs_mouse = native_eligible && rs_mouse_held;
@@ -1696,7 +2097,9 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
             && !true_cinematic
             && crate::mouselook::camera_locked_for_minigame());
     let pos_mode = positional_mode(
-        radial_wheel && (native_eligible || (!crate::mouselook::installed() && !unlocked && ui == UiMode::None)),
+        radial_wheel
+            && (native_eligible
+                || (!crate::mouselook::installed() && !unlocked && ui == UiMode::None)),
         rs_mouse || (!crate::mouselook::installed() && !unlocked && rs_mouse_held),
         camera_locked,
         context == StickContext::Radio,
@@ -1704,7 +2107,9 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
     let positional_stick = pos_mode != 0;
     crate::mouselook::set_stick_routed(native_eligible && positional_stick);
     let native = native_eligible && !positional_stick;
-    let elapsed = m.last.map_or(Duration::from_millis(8), |last| now.duration_since(last));
+    let elapsed = m
+        .last
+        .map_or(Duration::from_millis(8), |last| now.duration_since(last));
     if native {
         m.velocity = [0.0; 2];
         m.stick = [0.0; 2];
@@ -1725,7 +2130,11 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
             crate::mouselook::take_stick_delta()
         } else if elapsed >= Duration::from_millis(8) {
             let displacement = recenter(hwnd, m.centered);
-            let d = if m.centered { displacement.unwrap_or_default() } else { [0, 0] };
+            let d = if m.centered {
+                displacement.unwrap_or_default()
+            } else {
+                [0, 0]
+            };
             m.centered = displacement.is_some();
             m.last = Some(now);
             d
@@ -1735,12 +2144,20 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
         m.update_positional_stick(delta, b.sensitivity);
     } else if unlocked || (crate::mouselook::installed() && !crate::mouselook::captured()) {
         // A menu or F6 unlock: the cursor is the title's and the player's, not the look's.
-        *m = Mouse { window: hwnd as usize, last_look_key: m.last_look_key, ..Default::default() };
+        *m = Mouse {
+            window: hwnd as usize,
+            last_look_key: m.last_look_key,
+            ..Default::default()
+        };
     } else if elapsed >= Duration::from_millis(8) {
         m.pos_stick = [0.0; 2];
         m.pos_mode = 0;
         let displacement = recenter(hwnd, m.centered);
-        let delta = if m.centered { displacement.unwrap_or_default() } else { [0, 0] };
+        let delta = if m.centered {
+            displacement.unwrap_or_default()
+        } else {
+            [0, 0]
+        };
         m.centered = displacement.is_some();
         m.update_look(delta, now, elapsed, b.sensitivity);
         m.last = Some(now);
@@ -1751,7 +2168,9 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
     // or when the gameplay camera is locked outside Cinematic/scripted driving —
     // scripted/cinematic vehicle cameras already pass W/S to left_y in eval_pad).
     let look_keys_held = ui == UiMode::None
-        && b.axes[6..10].iter().any(|vks| vks.iter().copied().any(&held));
+        && b.axes[6..10]
+            .iter()
+            .any(|vks| vks.iter().copied().any(&held));
     if look_keys_held {
         m.last_look_key = Some(now);
     }
@@ -1773,8 +2192,11 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
     };
     let driving = matches!(seat, Seat::Driver | Seat::BoatDriver);
     let cinematic = driving && crate::vehicle::is_cinematic_camera_active();
-    let moving = b.axes[2..6].iter().any(|vks| vks.iter().copied().any(&held));
-    let sprint_wanted = ui == UiMode::None && !driving && moving && b.sprint.iter().copied().any(&held);
+    let moving = b.axes[2..6]
+        .iter()
+        .any(|vks| vks.iter().copied().any(&held));
+    let sprint_wanted =
+        ui == UiMode::None && !driving && moving && b.sprint.iter().copied().any(&held);
     let sprint_buttons = lock_sprint().step(sprint_wanted, now, b.sprint_mode);
 
     Some(eval_pad(
@@ -1790,7 +2212,6 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
         m.stick,
     ))
 }
-
 
 /// Whether `vk` is held in `keys`. The poll reports Shift, Ctrl and Alt by
 /// side only (`0xA0`..=`0xA5`, as devices do), so their generic keys
@@ -1879,7 +2300,11 @@ impl Sprint {
             SprintMode::HoldA => A,
             SprintMode::TapA => {
                 let period = (SPRINT_TAP_ON + SPRINT_TAP_OFF).as_micros();
-                if t.as_micros() % period < SPRINT_TAP_ON.as_micros() { A } else { 0 }
+                if t.as_micros() % period < SPRINT_TAP_ON.as_micros() {
+                    A
+                } else {
+                    0
+                }
             }
         }
     }
@@ -1887,7 +2312,10 @@ impl Sprint {
 
 fn lock_sprint() -> MutexGuard<'static, Sprint> {
     static SPRINT: OnceLock<Mutex<Sprint>> = OnceLock::new();
-    SPRINT.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+    SPRINT
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
 }
 
 /// The mouse was the menus' at the last poll.
@@ -1961,7 +2389,9 @@ fn pad_cursor_hidden(was_hidden: bool, pad: bool, keyboard: bool, free: bool) ->
 /// Refresh a stationary cursor on its owning window thread when the device changes.
 pub(super) fn update_pad_cursor(pad: bool, keyboard: bool) {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    if !*ENABLED.get_or_init(|| std::env::var("LARP_HIDE_PAD_CURSOR").is_ok_and(|s| flag(&s) == Some(true))) {
+    if !*ENABLED
+        .get_or_init(|| std::env::var("LARP_HIDE_PAD_CURSOR").is_ok_and(|s| flag(&s) == Some(true)))
+    {
         return;
     }
     // A held stick must not take the pointer back immediately after mouse movement.
@@ -2003,7 +2433,12 @@ pub(super) fn update_pad_cursor(pad: bool, keyboard: bool) {
 /// buttons and the wheel noted, the buttons forgotten with the focus, and
 /// the cursor hidden over the client area while the look holds it. Every
 /// message but a hidden cursor's goes on to the window as before.
-pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: usize, lparam: isize) -> Option<isize> {
+pub(crate) fn window_message(
+    hwnd: *mut std::ffi::c_void,
+    message: u32,
+    wparam: usize,
+    lparam: isize,
+) -> Option<isize> {
     if message == wm::WM_KILLFOCUS {
         PAD_CURSOR_HIDDEN.store(false, Relaxed);
     } else if message == wm::WM_SETCURSOR && PAD_CURSOR_HIDDEN.load(Relaxed) {
@@ -2032,7 +2467,11 @@ pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: 
             wm::WM_LBUTTONDOWN => Some(1u8),
             wm::WM_RBUTTONDOWN => Some(2u8),
             wm::WM_MBUTTONDOWN => Some(4u8),
-            wm::WM_XBUTTONDOWN => Some(if ((wparam >> 16) & 0xffff) == 2 { 6u8 } else { 5u8 }),
+            wm::WM_XBUTTONDOWN => Some(if ((wparam >> 16) & 0xffff) == 2 {
+                6u8
+            } else {
+                5u8
+            }),
             _ => None,
         };
         if let Some(vk) = mvk {
@@ -2143,10 +2582,18 @@ mod tests {
         assert_eq!(watch.observe(1, Some(edited.into())), None);
         assert_eq!(watch.observe(2, Some(edited.into())), None);
         assert_eq!(watch.observe(2, Some(edited.into())), Some(edited));
-        for invalid in ["", "# saving", "Unknown = X", "MoveUp = bogus", "AimSensitivity = NaN", "Enabled = 0"] {
+        for invalid in [
+            "",
+            "# saving",
+            "Unknown = X",
+            "MoveUp = bogus",
+            "AimSensitivity = NaN",
+            "Enabled = 0",
+        ] {
             assert!(parse_bindings(invalid, true).is_err(), "{invalid}");
         }
-        let recovered = parse_bindings("Unknown = X\nMoveUp = Z\nAimSensitivity = 0.0012\n", true).unwrap();
+        let recovered =
+            parse_bindings("Unknown = X\nMoveUp = Z\nAimSensitivity = 0.0012\n", true).unwrap();
         assert_eq!(recovered.axes[5], vec![b'Z']);
         assert_eq!(recovered.aim.sensitivity, Some(0.0012));
     }
@@ -2154,12 +2601,16 @@ mod tests {
     // Run in a child so the process-wide store and watcher use a private file.
     #[test]
     fn watch_external_saves() {
-        if std::env::var_os("VODKA_TEST_BINDINGS_CHILD").is_none() {
-            let path = std::env::temp_dir().join(format!("vodka-bindings-{}.ini", std::process::id()));
+        if std::env::var_os("VICE_TEST_BINDINGS_CHILD").is_none() {
+            let path =
+                std::env::temp_dir().join(format!("vice-bindings-{}.ini", std::process::id()));
             save_atomic(&path, "MoveUp = W\n").unwrap();
             let status = std::process::Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", "modules::gameinput::mnk::tests::watch_external_saves"])
-                .env("VODKA_TEST_BINDINGS_CHILD", &path)
+                .args([
+                    "--exact",
+                    "modules::gameinput::mnk::tests::watch_external_saves",
+                ])
+                .env("VICE_TEST_BINDINGS_CHILD", &path)
                 .env("LARP_MNK", "1")
                 .env("LARP_MNK_BINDINGS", &path)
                 .status()
@@ -2168,8 +2619,11 @@ mod tests {
             assert!(status.success());
             return;
         }
-        let path = PathBuf::from(std::env::var_os("VODKA_TEST_BINDINGS_CHILD").unwrap());
-        assert_eq!(path, PathBuf::from(std::env::var_os("LARP_MNK_BINDINGS").unwrap()));
+        let path = PathBuf::from(std::env::var_os("VICE_TEST_BINDINGS_CHILD").unwrap());
+        assert_eq!(
+            path,
+            PathBuf::from(std::env::var_os("LARP_MNK_BINDINGS").unwrap())
+        );
         assert_eq!(path.parent(), Some(std::env::temp_dir().as_path()));
         let forward = || load_bindings().unwrap().axes[5].clone();
         assert_eq!(forward(), vec![b'W']);
@@ -2190,7 +2644,11 @@ mod tests {
         std::fs::write(&path, "MoveUp = S\n").unwrap();
         set_aim_sensitivity(0.0014).unwrap();
         assert_eq!(forward(), vec![b'S']);
-        assert!(std::fs::read_to_string(&path).unwrap().contains("MoveUp = S"));
+        assert!(
+            std::fs::read_to_string(&path)
+                .unwrap()
+                .contains("MoveUp = S")
+        );
         // Block the atomic save and check that neither the live hook nor the
         // thread-local cache sees the failed edit.
         let temp = path.with_extension("ini.new");
@@ -2203,7 +2661,10 @@ mod tests {
     }
 
     fn ks(vk: u8) -> KeyState {
-        KeyState { virtual_key: vk, ..Default::default() }
+        KeyState {
+            virtual_key: vk,
+            ..Default::default()
+        }
     }
 
     fn stock_bindings() -> Bindings {
@@ -2256,8 +2717,16 @@ mod tests {
         let press = |b: &Bindings, vk| {
             let keys = [ks(vk)];
             eval_pad(
-                b, |key| key_held(&keys, key), &keys, Seat::Driver, false, false,
-                UiMode::None, PadState::default(), 0, [0.0; 2],
+                b,
+                |key| key_held(&keys, key),
+                &keys,
+                Seat::Driver,
+                false,
+                false,
+                UiMode::None,
+                PadState::default(),
+                0,
+                [0.0; 2],
             )
         };
         for ctrl in [0xA2, 0xA3] {
@@ -2277,7 +2746,18 @@ mod tests {
         let b = stock_bindings();
         let keys = [ks(b'W'), ks(0xA0), ks(0x20)];
         let held = |vk: u8| key_held(&keys, vk);
-        let pad = eval_pad(&b, held, &keys, Seat::Driver, false, false, UiMode::None, PadState::default(), 0, [0.0; 2]);
+        let pad = eval_pad(
+            &b,
+            held,
+            &keys,
+            Seat::Driver,
+            false,
+            false,
+            UiMode::None,
+            PadState::default(),
+            0,
+            [0.0; 2],
+        );
         assert_eq!(pad.right_trigger, 1.0);
         assert_eq!(pad.left_trigger, 0.0);
         assert_eq!(pad.left_y, 1.0);
@@ -2297,18 +2777,54 @@ mod tests {
             [0.0; 2],
         );
         assert_eq!(lean_only.left_y, 1.0);
-        assert_eq!(lean_only.buttons, 0, "Shift leans while driving without triggering A handbrake");
+        assert_eq!(
+            lean_only.buttons, 0,
+            "Shift leans while driving without triggering A handbrake"
+        );
 
         // Normal driving: LMB fires RB, RMB does not brake or press LB.
-        let lmb = eval_pad(&b, |vk| vk == 1, &[], Seat::Driver, false, false, UiMode::None, PadState::default(), 0, [0.0; 2]);
+        let lmb = eval_pad(
+            &b,
+            |vk| vk == 1,
+            &[],
+            Seat::Driver,
+            false,
+            false,
+            UiMode::None,
+            PadState::default(),
+            0,
+            [0.0; 2],
+        );
         assert_eq!(lmb.buttons, RIGHT_SHOULDER);
         assert_eq!(lmb.right_trigger, 0.0);
-        let rmb = eval_pad(&b, |vk| vk == 2, &[], Seat::Driver, false, false, UiMode::None, PadState::default(), 0, [0.0; 2]);
+        let rmb = eval_pad(
+            &b,
+            |vk| vk == 2,
+            &[],
+            Seat::Driver,
+            false,
+            false,
+            UiMode::None,
+            PadState::default(),
+            0,
+            [0.0; 2],
+        );
         assert_eq!(rmb.buttons, 0);
         assert_eq!(rmb.left_trigger, 0.0);
 
         // Radial wheel suppresses LMB -> RB.
-        let wheel = eval_pad(&b, |vk| vk == 1, &[], Seat::Driver, false, true, UiMode::None, PadState::default(), 0, [0.0; 2]);
+        let wheel = eval_pad(
+            &b,
+            |vk| vk == 1,
+            &[],
+            Seat::Driver,
+            false,
+            true,
+            UiMode::None,
+            PadState::default(),
+            0,
+            [0.0; 2],
+        );
         assert_eq!(wheel.buttons, 0);
 
         // Cinematic Camera: Space yields back to X (Auto Drive), LMB/RMB stay RT/LT.
@@ -2343,7 +2859,11 @@ mod tests {
             [0.0; 2],
         );
         assert_eq!(qnav.right_trigger, 1.0);
-        assert_eq!(qnav.buttons, DOWN | X, "Hold Down + Space sends X for CAMERA 1/2/3, not A handbrake");
+        assert_eq!(
+            qnav.buttons,
+            DOWN | X,
+            "Hold Down + Space sends X for CAMERA 1/2/3, not A handbrake"
+        );
 
         // Literal X key in a car always sends Xbox X without triggering Handbrake.
         let lit_x = eval_pad(
@@ -2380,7 +2900,11 @@ mod tests {
         assert!(!focus_click(wm::WM_LBUTTONUP, 0, 0));
         // Mouse5 (XBUTTON2) activating, then the focus lost before its up:
         // nothing stays ignored, and no later click is taken for it.
-        assert!(!focus_click(wm::WM_MOUSEACTIVATE, 0, activate(wm::HTCLIENT, wm::WM_XBUTTONDOWN)));
+        assert!(!focus_click(
+            wm::WM_MOUSEACTIVATE,
+            0,
+            activate(wm::HTCLIENT, wm::WM_XBUTTONDOWN)
+        ));
         assert!(focus_click(wm::WM_XBUTTONDOWN, 2 << 16, 0));
         assert_eq!(FOCUS_CLICK.load(Relaxed), 1 << 6);
         assert!(!focus_click(wm::WM_KILLFOCUS, 0, 0));
@@ -2393,16 +2917,28 @@ mod tests {
         assert!(!focus_click(wm::WM_LBUTTONUP, 0, 0));
         // A framed window activated from its title bar: that click is the
         // frame's (`WM_NCLBUTTONDOWN`), and the first click inside is a click.
-        assert!(!focus_click(wm::WM_MOUSEACTIVATE, 0, activate(wm::HTCAPTION, wm::WM_NCLBUTTONDOWN)));
+        assert!(!focus_click(
+            wm::WM_MOUSEACTIVATE,
+            0,
+            activate(wm::HTCAPTION, wm::WM_NCLBUTTONDOWN)
+        ));
         assert!(!focus_click(wm::WM_NCLBUTTONDOWN, 0, 0));
         assert!(!focus_click(wm::WM_LBUTTONDOWN, 0, 0));
         assert!(!focus_click(wm::WM_LBUTTONUP, 0, 0));
         assert_eq!(FOCUS_CLICK.load(Relaxed), 0);
         // Activation with no client button down must not eat the next click.
-        assert!(!focus_click(wm::WM_MOUSEACTIVATE, 0, activate(wm::HTCLIENT, wm::WM_MOUSEMOVE)));
+        assert!(!focus_click(
+            wm::WM_MOUSEACTIVATE,
+            0,
+            activate(wm::HTCLIENT, wm::WM_MOUSEMOVE)
+        ));
         assert!(!focus_click(wm::WM_LBUTTONDOWN, 0, 0));
         // Native bindings ignore an activating button too.
-        assert!(!focus_click(wm::WM_MOUSEACTIVATE, 0, activate(wm::HTCLIENT, wm::WM_RBUTTONDOWN)));
+        assert!(!focus_click(
+            wm::WM_MOUSEACTIVATE,
+            0,
+            activate(wm::HTCLIENT, wm::WM_RBUTTONDOWN)
+        ));
         assert!(focus_click(wm::WM_RBUTTONDOWN, 0, 0));
         assert_ne!(ignored_buttons() & (1 << 2), 0);
         assert!(focus_click(wm::WM_RBUTTONUP, 0, 0));
@@ -2423,23 +2959,92 @@ mod tests {
         let b = stock_bindings();
         let keys = [ks(b'W'), ks(0x20)];
         let held = |vk: u8| key_held(&keys, vk);
-        let pad = eval_pad(&b, held, &keys, Seat::BoatDriver, false, false, UiMode::None, PadState::default(), 0, [0.0; 2]);
+        let pad = eval_pad(
+            &b,
+            held,
+            &keys,
+            Seat::BoatDriver,
+            false,
+            false,
+            UiMode::None,
+            PadState::default(),
+            0,
+            [0.0; 2],
+        );
         assert_eq!(pad.right_trigger, 1.0);
-        assert_eq!(pad.buttons, X, "Boats keep Space as X for boat-to-boat jump");
+        assert_eq!(
+            pad.buttons, X,
+            "Boats keep Space as X for boat-to-boat jump"
+        );
     }
 
     #[test]
     fn aircraft_pilot_maps_q_e_to_x_b_yaw_and_space_to_shoot_and_focus() {
         let b = stock_bindings();
-        let q = eval_pad(&b, |vk| vk == b'Q', &[ks(b'Q')], Seat::AircraftPilot, false, false, UiMode::None, PadState::default(), 0, [0.0; 2]);
+        let q = eval_pad(
+            &b,
+            |vk| vk == b'Q',
+            &[ks(b'Q')],
+            Seat::AircraftPilot,
+            false,
+            false,
+            UiMode::None,
+            PadState::default(),
+            0,
+            [0.0; 2],
+        );
         assert_eq!(q.buttons, X);
-        let e = eval_pad(&b, |vk| vk == b'E', &[ks(b'E')], Seat::AircraftPilot, false, false, UiMode::None, PadState::default(), 0, [0.0; 2]);
+        let e = eval_pad(
+            &b,
+            |vk| vk == b'E',
+            &[ks(b'E')],
+            Seat::AircraftPilot,
+            false,
+            false,
+            UiMode::None,
+            PadState::default(),
+            0,
+            [0.0; 2],
+        );
         assert_eq!(e.buttons, B);
-        let right = eval_pad(&b, |vk| vk == 39, &[ks(39)], Seat::AircraftPilot, false, false, UiMode::None, PadState::default(), 0, [0.0; 2]);
+        let right = eval_pad(
+            &b,
+            |vk| vk == 39,
+            &[ks(39)],
+            Seat::AircraftPilot,
+            false,
+            false,
+            UiMode::None,
+            PadState::default(),
+            0,
+            [0.0; 2],
+        );
         assert_eq!(right.buttons, RIGHT);
-        let space = eval_pad(&b, |vk| vk == 0x20, &[ks(0x20)], Seat::AircraftPilot, false, false, UiMode::None, PadState::default(), 0, [0.0; 2]);
+        let space = eval_pad(
+            &b,
+            |vk| vk == 0x20,
+            &[ks(0x20)],
+            Seat::AircraftPilot,
+            false,
+            false,
+            UiMode::None,
+            PadState::default(),
+            0,
+            [0.0; 2],
+        );
         assert_eq!(space.buttons, RIGHT_SHOULDER);
-        let focus = eval_pad(&b, |vk| vk == 0x14, &[ks(0x14)], Seat::None, false, false, UiMode::None, PadState::default(), 0, [0.0; 2]);
+        let focus = eval_pad(
+            &b,
+            |vk| vk == 0x14,
+            &[ks(0x14)],
+            Seat::None,
+            false,
+            false,
+            UiMode::None,
+            PadState::default(),
+            0,
+            [0.0; 2],
+        );
         assert_eq!(focus.buttons, LEFT_STICK | RIGHT_STICK);
 
         // Hold D-Pad Down in aircraft yields Space -> X (CAMERA 1/2/3) and Q -> RB (MARKERS).
@@ -2474,9 +3079,16 @@ mod tests {
 
     #[test]
     fn vk_name_round_trips_and_default_bindings_and_upsert_work() {
-        for vk in [1u8, 2, 4, 5, 6, 8, 9, 13, 16, 17, 18, 0x14, 27, 32, 37, 38, 39, 40, b'A', b'Z', b'0', b'9', 0x60, 0x69, 0x70, 0x7B, 0xA0, 0xA5, 0xDB, 0xDD] {
+        for vk in [
+            1u8, 2, 4, 5, 6, 8, 9, 13, 16, 17, 18, 0x14, 27, 32, 37, 38, 39, 40, b'A', b'Z', b'0',
+            b'9', 0x60, 0x69, 0x70, 0x7B, 0xA0, 0xA5, 0xDB, 0xDD,
+        ] {
             let name = vk_name(vk);
-            assert_eq!(key(&name), Some(vk), "round-trip failed for {vk:#x} ({name})");
+            assert_eq!(
+                key(&name),
+                Some(vk),
+                "round-trip failed for {vk:#x} ({name})"
+            );
         }
         let parsed = parse(DEFAULT_BINDINGS_INI).expect("DEFAULT_BINDINGS_INI must parse");
         assert!(parsed.vehicle.keyboard_driving);
@@ -2487,7 +3099,12 @@ mod tests {
         assert_eq!(parsed.aircraft_yaw_left, b'Q');
         assert_eq!(parsed.aircraft_yaw_right, b'E');
 
-        let updated = upsert_ini_key("# keep comment\nYawLeft = Q\nInvertY = 0\n", "AircraftYawLeft", &["YawLeft"], "Z");
+        let updated = upsert_ini_key(
+            "# keep comment\nYawLeft = Q\nInvertY = 0\n",
+            "AircraftYawLeft",
+            &["YawLeft"],
+            "Z",
+        );
         assert!(updated.contains("# keep comment"));
         assert!(updated.contains("AircraftYawLeft = Z"));
         assert!(!updated.contains("YawLeft = Q"));
@@ -2497,8 +3114,18 @@ mod tests {
 
         use larp_core::pad::PadControl as C;
         let bound = bound_keys_of(&parsed);
-        let keys_of = |c: C| bound.iter().find(|(k, _)| *k == c).map(|(_, v)| v.clone()).unwrap_or_default();
-        assert_eq!(keys_of(C::A), vec![16, 13], "A prompts show Shift first, then Enter");
+        let keys_of = |c: C| {
+            bound
+                .iter()
+                .find(|(k, _)| *k == c)
+                .map(|(_, v)| v.clone())
+                .unwrap_or_default()
+        };
+        assert_eq!(
+            keys_of(C::A),
+            vec![16, 13],
+            "A prompts show Shift first, then Enter"
+        );
         assert_eq!(keys_of(C::X), vec![32, b'X']);
         assert_eq!(keys_of(C::Y), vec![b'F']);
         assert_eq!(keys_of(C::RightTrigger), vec![1]);
@@ -2508,17 +3135,20 @@ mod tests {
         assert!(keys_of(C::RightStickUp).is_empty());
 
         // Dedicated Sprint key in tap/holda mode also surfaces Shift on A prompts; click/hold (LS) does not.
-        let tap_sprint = parse("Sprint = Shift\nSprintMode = tap\nA = Enter\n").expect("tap sprint parses");
+        let tap_sprint =
+            parse("Sprint = Shift\nSprintMode = tap\nA = Enter\n").expect("tap sprint parses");
         let tap_bound = bound_keys_of(&tap_sprint);
         assert_eq!(
-            tap_bound.iter().find(|(k, _)| *k == C::A).map(|(_, v)| v.clone()).unwrap_or_default(),
+            tap_bound
+                .iter()
+                .find(|(k, _)| *k == C::A)
+                .map(|(_, v)| v.clone())
+                .unwrap_or_default(),
             vec![16, 13]
         );
-        let click_sprint = parse("Sprint = Shift\nSprintMode = click\nA = Enter\n").expect("click sprint parses");
-        assert_eq!(
-            click_sprint_keys(&click_sprint),
-            vec![13]
-        );
+        let click_sprint =
+            parse("Sprint = Shift\nSprintMode = click\nA = Enter\n").expect("click sprint parses");
+        assert_eq!(click_sprint_keys(&click_sprint), vec![13]);
 
         // Legacy v2026.12.05 bindings.ini (Enabled, MouseSensitivity, unknown keys, [section]) parses cleanly.
         let legacy = parse(
@@ -2644,7 +3274,11 @@ mod tests {
             [0.0; 2],
         );
         assert_eq!(aim_x.left_trigger, 1.0);
-        assert_eq!(aim_x.buttons & X, 0, "X must not send Xbox X while aiming on foot");
+        assert_eq!(
+            aim_x.buttons & X,
+            0,
+            "X must not send Xbox X while aiming on foot"
+        );
 
         // Aiming on foot (Mouse2 + Space): Space still sends Xbox X (combat roll / jump).
         let aim_space = eval_pad(

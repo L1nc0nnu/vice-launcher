@@ -210,7 +210,11 @@ fn rewrite(text: &str, changes: &Values) -> Result<String> {
         }
     }
 
-    for (page, section) in [(Page::Picture, "picture"), (Page::Untested, "untested")] {
+    for (page, section) in [
+        (Page::Picture, "picture"),
+        (Page::Untested, "untested"),
+        (Page::Options, "options"),
+    ] {
         let additions: Vec<_> = SETTINGS
             .iter()
             .filter_map(|def| {
@@ -342,6 +346,9 @@ mod tests {
         for key in ["depth_of_field", "vignette", "aim_vignette", "dark_edges", "heat_haze"] {
             assert_eq!(loaded.get(key).map(String::as_str), Some("off"), "{key}");
         }
+        let contents = fs::read_to_string(path(temp.path())).unwrap();
+        assert!(contents.contains("[options]"));
+        assert!(contents.contains("depth_of_field = off"));
         assert!(rewrite("", &Values::from([("resolution".into(), "1920x1080".into())])).is_err());
     }
 }

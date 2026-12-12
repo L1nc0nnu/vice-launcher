@@ -1,5 +1,5 @@
 //! Native mods: every `.dll` and `.asi` in the `mods` folder beside
-//! `vodka.exe` (and in `LARP_MODS_DIR`, when set) is loaded before the title
+//! `vice.exe` (and in `LARP_MODS_DIR`, when set) is loaded before the title
 //! starts. Ported from LarpCity's `apps/larp/src/mods.rs` (the `mods\`
 //! loader; its MFG Unlocker, `winmm.dll` and host-name parts are not part of
 //! this port). `LARP_NO_MODS=1` turns it off.
@@ -42,7 +42,11 @@ fn load_library(path: &Path) -> Result<(), u32> {
         fn LoadLibraryW(name: *const u16) -> *mut std::ffi::c_void;
         fn GetLastError() -> u32;
     }
-    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    let wide: Vec<u16> = path
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
     // SAFETY: a NUL-terminated UTF-16 path; the module stays loaded for the process.
     let handle = unsafe { LoadLibraryW(wide.as_ptr()) };
     if handle.is_null() {
@@ -59,11 +63,14 @@ fn load_library(_path: &Path) -> Result<(), u32> {
 }
 
 fn has_ext(path: &Path, ext: &str) -> bool {
-    path.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext))
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(ext))
 }
 
 fn file_stem(path: &Path) -> String {
-    path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+    path.file_stem()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 /// Loads the mods of `folders` (each one's `.dll` and `.asi` files, the
@@ -72,8 +79,15 @@ fn file_stem(path: &Path) -> String {
 /// happened to each. In a folder with a plugin host, the `.asi` files wait
 /// for the host's result: left to the host once it has loaded, else loaded
 /// after it, as without a host.
-fn load_folders(folders: Vec<Vec<PathBuf>>, mut load: impl FnMut(&Path) -> Result<(), u32>, mut event: impl FnMut(ModEvent)) {
-    let lower = |p: &Path| p.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase());
+fn load_folders(
+    folders: Vec<Vec<PathBuf>>,
+    mut load: impl FnMut(&Path) -> Result<(), u32>,
+    mut event: impl FnMut(ModEvent),
+) {
+    let lower = |p: &Path| {
+        p.file_name()
+            .map(|n| n.to_string_lossy().to_ascii_lowercase())
+    };
     let mut seen: HashSet<String> = HashSet::new();
     let mut load_one = |path: PathBuf, event: &mut dyn FnMut(ModEvent)| -> bool {
         match load(&path) {
@@ -91,7 +105,9 @@ fn load_folders(folders: Vec<Vec<PathBuf>>, mut load: impl FnMut(&Path) -> Resul
         files.sort();
         let host = files
             .iter()
-            .find(|p| lower(p).is_some_and(|n| ASI_HOSTS.contains(&n.as_str()) && !seen.contains(&n)))
+            .find(|p| {
+                lower(p).is_some_and(|n| ASI_HOSTS.contains(&n.as_str()) && !seen.contains(&n))
+            })
             .cloned();
         let mut waiting: Vec<PathBuf> = Vec::new();
         let mut host_loaded = false;
@@ -110,7 +126,10 @@ fn load_folders(folders: Vec<Vec<PathBuf>>, mut load: impl FnMut(&Path) -> Resul
         }
         for asi in waiting {
             match &host {
-                Some(host) if host_loaded => event(ModEvent::LeftToHost { asi, host: host.clone() }),
+                Some(host) if host_loaded => event(ModEvent::LeftToHost {
+                    asi,
+                    host: host.clone(),
+                }),
                 _ => {
                     load_one(asi, &mut event);
                 }
@@ -126,7 +145,10 @@ fn mod_dirs() -> Vec<PathBuf> {
     if let Some(dir) = std::env::var_os("LARP_MODS_DIR").filter(|v| !v.is_empty()) {
         dirs.push(PathBuf::from(dir));
     }
-    if let Some(dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join("mods"))) {
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|d| d.join("mods")))
+    {
         if !dirs.contains(&dir) {
             dirs.push(dir);
         }
@@ -148,7 +170,10 @@ pub fn start_ultrawide(game_dir: Option<&Path>) {
     if !toggled && custom.is_none() {
         return;
     }
-    let Some(dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join("ultrawide"))) else {
+    let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|d| d.join("ultrawide")))
+    else {
         return;
     };
     let started = larp_ultrawide::start_at(dir, game_dir.map(Path::to_path_buf), custom);
@@ -157,7 +182,9 @@ pub fn start_ultrawide(game_dir: Option<&Path>) {
         // in, which the output size and the back-buffer budget follow.
         larp_hle::settings::any_size_patches(larp_ultrawide::settle);
     }
-    let res = started.res.map_or("the title's own".to_string(), |(w, h)| format!("{w}x{h}"));
+    let res = started
+        .res
+        .map_or("the title's own".to_string(), |(w, h)| format!("{w}x{h}"));
     tracing::info!(res = %res, patching = started.patching, toggled, hosted = custom.is_some(), "ultrawide on");
     match custom {
         Some(_) if toggled => eprintln!(
@@ -227,11 +254,20 @@ mod tests {
     use std::path::PathBuf;
 
     fn run(folders: Vec<Vec<&str>>, fail: &[&str]) -> Vec<ModEvent> {
-        let folders = folders.into_iter().map(|f| f.into_iter().map(PathBuf::from).collect()).collect();
+        let folders = folders
+            .into_iter()
+            .map(|f| f.into_iter().map(PathBuf::from).collect())
+            .collect();
         let mut events = Vec::new();
         load_folders(
             folders,
-            |p| if fail.iter().any(|f| p.ends_with(f)) { Err(126) } else { Ok(()) },
+            |p| {
+                if fail.iter().any(|f| p.ends_with(f)) {
+                    Err(126)
+                } else {
+                    Ok(())
+                }
+            },
             |e| events.push(e),
         );
         events
@@ -239,7 +275,13 @@ mod tests {
 
     #[test]
     fn loads_dlls_and_asis_and_skips_duplicate_names() {
-        let events = run(vec![vec!["a/menu.dll", "a/trainer.asi"], vec!["b/MENU.dll", "b/other.dll"]], &[]);
+        let events = run(
+            vec![
+                vec!["a/menu.dll", "a/trainer.asi"],
+                vec!["b/MENU.dll", "b/other.dll"],
+            ],
+            &[],
+        );
         assert_eq!(
             events,
             vec![
@@ -257,13 +299,19 @@ mod tests {
             events,
             vec![
                 ModEvent::Loaded("m/ViceHook.dll".into()),
-                ModEvent::LeftToHost { asi: "m/x.asi".into(), host: "m/ViceHook.dll".into() },
+                ModEvent::LeftToHost {
+                    asi: "m/x.asi".into(),
+                    host: "m/ViceHook.dll".into()
+                },
             ]
         );
         let events = run(vec![vec!["m/x.asi", "m/ViceHook.dll"]], &["ViceHook.dll"]);
         assert_eq!(
             events,
-            vec![ModEvent::Failed("m/ViceHook.dll".into(), 126), ModEvent::Loaded("m/x.asi".into())]
+            vec![
+                ModEvent::Failed("m/ViceHook.dll".into(), 126),
+                ModEvent::Loaded("m/x.asi".into())
+            ]
         );
     }
 }

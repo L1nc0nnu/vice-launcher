@@ -5,7 +5,12 @@
 //! until everything is let go after it closes, the title is given no pad
 //! or keyboard input. Drawn by `larp_gpu::overlay`.
 
-use std::time::{Duration, Instant};
+use std::{
+    borrow::Cow,
+    collections::HashMap,
+    sync::OnceLock,
+    time::{Duration, Instant},
+};
 
 use larp_game::settings::{Page, Target, When};
 use larp_gpu::overlay::{self, Band, Panel, Row, Span, Tone};
@@ -13,7 +18,7 @@ use larp_gpu::overlay::{self, Band, Panel, Row, Span, Tone};
 use crate::modules::gameinput::mnk;
 use crate::vehicle::AutoCenterMode;
 
-use super::{Pick, QUEUED, State, file, save, state};
+use super::{Pick, QUEUED, State, save, state};
 
 /// The menu's actions, as bits of what is held.
 pub const UP: u32 = 1;
@@ -44,9 +49,158 @@ const ABOUT_ROWS: usize = 2;
 /// Rows of when its change takes effect.
 const EFFECT_ROWS: usize = 2;
 
-const PAGES: [Page; 2] = [Page::Picture, Page::Untested];
-const CONTROLS_PAGE: usize = 2;
-const PAGE_COUNT: usize = 3;
+const PAGES: [Page; 3] = [Page::Picture, Page::Untested, Page::Options];
+const CONTROLS_PAGE: usize = 3;
+const PAGE_COUNT: usize = 4;
+const FRENCH_CATALOG: &str = include_str!("../../../../launcher/src/locales/fr.ts");
+
+fn french_catalog() -> &'static HashMap<String, String> {
+    static CATALOG: OnceLock<HashMap<String, String>> = OnceLock::new();
+    CATALOG.get_or_init(|| {
+        FRENCH_CATALOG
+            .lines()
+            .filter_map(|line| {
+                let line = line.trim().trim_end_matches(',');
+                let mut escaped = false;
+                let mut entry = None;
+                for (index, ch) in line.char_indices() {
+                    if escaped {
+                        escaped = false;
+                        continue;
+                    }
+                    if ch == '\\' {
+                        escaped = true;
+                    } else if ch == '"' && line[index + 1..].starts_with(": ") {
+                        entry = Some((&line[..=index], &line[index + 3..]));
+                        break;
+                    }
+                }
+                let (key, value) = entry?;
+                Some((parse_ts_string(key)?, parse_ts_string(value)?))
+            })
+            .collect()
+    })
+}
+
+fn parse_ts_string(quoted: &str) -> Option<String> {
+    let body = quoted.strip_prefix('"')?.strip_suffix('"')?;
+    let mut chars = body.chars();
+    let mut decoded = String::with_capacity(body.len());
+    while let Some(ch) = chars.next() {
+        if ch != '\\' {
+            decoded.push(ch);
+            continue;
+        }
+        match chars.next()? {
+            '"' => decoded.push('"'),
+            '\\' => decoded.push('\\'),
+            '/' => decoded.push('/'),
+            'b' => decoded.push('\u{0008}'),
+            'f' => decoded.push('\u{000c}'),
+            'n' => decoded.push('\n'),
+            'r' => decoded.push('\r'),
+            't' => decoded.push('\t'),
+            'u' => {
+                let mut digits = String::with_capacity(4);
+                for _ in 0..4 {
+                    digits.push(chars.next()?);
+                }
+                let high = u32::from_str_radix(&digits, 16).ok()?;
+                let code = if (0xd800..=0xdbff).contains(&high) {
+                    if chars.next()? != '\\' || chars.next()? != 'u' {
+                        return None;
+                    }
+                    digits.clear();
+                    for _ in 0..4 {
+                        digits.push(chars.next()?);
+                    }
+                    let low = u32::from_str_radix(&digits, 16).ok()?;
+                    if !(0xdc00..=0xdfff).contains(&low) {
+                        return None;
+                    }
+                    0x10000 + ((high - 0xd800) << 10) + (low - 0xdc00)
+                } else {
+                    high
+                };
+                decoded.push(char::from_u32(code)?);
+            }
+            _ => return None,
+        }
+    }
+    Some(decoded)
+}
+
+fn ascii_overlay(text: &str) -> String {
+    let mut ascii = String::with_capacity(text.len());
+    for ch in text.chars() {
+        let replacement = match ch {
+            'à' | 'á' | 'â' | 'ä' | 'ã' | 'å' => "a",
+            'À' | 'Á' | 'Â' | 'Ä' | 'Ã' | 'Å' => "A",
+            'æ' => "ae",
+            'Æ' => "AE",
+            'ç' => "c",
+            'Ç' => "C",
+            'è' | 'é' | 'ê' | 'ë' => "e",
+            'È' | 'É' | 'Ê' | 'Ë' => "E",
+            'ì' | 'í' | 'î' | 'ï' => "i",
+            'Ì' | 'Í' | 'Î' | 'Ï' => "I",
+            'ñ' => "n",
+            'Ñ' => "N",
+            'ò' | 'ó' | 'ô' | 'ö' | 'õ' => "o",
+            'Ò' | 'Ó' | 'Ô' | 'Ö' | 'Õ' => "O",
+            'œ' => "oe",
+            'Œ' => "OE",
+            'ù' | 'ú' | 'û' | 'ü' => "u",
+            'Ù' | 'Ú' | 'Û' | 'Ü' => "U",
+            'ý' | 'ÿ' => "y",
+            'Ý' => "Y",
+            '’' | '‘' | '‚' | '‛' => "'",
+            '“' | '”' | '„' | '‟' => "\"",
+            '–' | '—' | '−' | '‐' | '‑' => "-",
+            '×' => "x",
+            '·' | '•' => "-",
+            '…' => "...",
+            '→' => "->",
+            '←' => "<-",
+            '≥' => ">=",
+            '≤' => "<=",
+            '\u{00a0}' => " ",
+            ch if ch.is_ascii() => {
+                ascii.push(ch);
+                continue;
+            }
+            _ => "?",
+        };
+        ascii.push_str(replacement);
+    }
+    ascii
+}
+
+fn translate(text: &str, french: bool) -> Cow<'_, str> {
+    if french {
+        if let Some(translated) = french_catalog().get(text) {
+            return Cow::Owned(ascii_overlay(translated));
+        }
+    }
+    Cow::Borrowed(text)
+}
+
+fn localized(text: &str) -> Cow<'_, str> {
+    static FRENCH: OnceLock<bool> = OnceLock::new();
+    let french = *FRENCH.get_or_init(|| {
+        std::env::var("LARP_MENU_LANGUAGE")
+            .is_ok_and(|language| language.to_ascii_lowercase().starts_with("fr"))
+    });
+    translate(text, french)
+}
+
+fn localized_format(template: &str, values: &[&str]) -> String {
+    let mut text = localized(template).into_owned();
+    for (index, value) in values.iter().enumerate() {
+        text = text.replace(&format!("{{{index}}}"), value);
+    }
+    text
+}
 
 const AIM_SENS_STEPS: &[f32] = &[
     0.0004, 0.0006, 0.0008, 0.0010, 0.0012, 0.0015, 0.0018, 0.0022, 0.0026, 0.0030, 0.0040, 0.0050,
@@ -132,7 +286,11 @@ pub(super) struct Menu {
 /// at the launch alone.
 fn on_page(s: &State, page: usize) -> Vec<usize> {
     (0..s.opts.len())
-        .filter(|&i| s.opts[i].def.page == PAGES[page] && !s.opts[i].def.at_launch() && !s.opts[i].def.ini_only())
+        .filter(|&i| {
+            s.opts[i].def.page == PAGES[page]
+                && !s.opts[i].def.at_launch()
+                && !s.opts[i].def.ini_only()
+        })
         .collect()
 }
 
@@ -196,11 +354,18 @@ pub fn input_with_keys(held: u32, anything: bool, raw_vks: &[u8]) -> bool {
         }
         let is_modifier = |vk: u8| matches!(vk, 0x10..=0x12 | 0xA0..=0xA5);
         let key_vk = mnk::take_rebind_mouse_vk()
-            .or_else(|| raw_vks.iter().copied().find(|&vk| vk != 0 && !is_modifier(vk)))
+            .or_else(|| {
+                raw_vks
+                    .iter()
+                    .copied()
+                    .find(|&vk| vk != 0 && !is_modifier(vk))
+            })
             .or_else(|| raw_vks.iter().copied().find(|&vk| vk != 0));
         if let Some(vk) = key_vk {
             mnk::set_capturing_rebind(false);
-            if vk == 0x79 /* VK_F10 */ {
+            if vk == 0x79
+            /* VK_F10 */
+            {
                 close(s);
                 s.menu.held = held;
                 return true;
@@ -208,14 +373,20 @@ pub fn input_with_keys(held: u32, anything: bool, raw_vks: &[u8]) -> bool {
             s.menu.rebind = None;
             s.menu.rebind_swallow = true;
             let meta = mnk::CONTROLS[rb.control_idx];
-            if vk == 0x1B /* Esc */ {
+            if vk == 0x1B
+            /* Esc */
+            {
                 s.menu.note = Some("Rebind cancelled.".to_owned());
-            } else if vk == 0x2E /* Delete */ {
+            } else if vk == 0x2E
+            /* Delete */
+            {
                 s.menu.note = Some(match mnk::set_binding(meta.key, None) {
                     Ok(path) => format!(
                         "Cleared {} (saved {}).",
                         meta.label,
-                        path.file_name().and_then(|n| n.to_str()).unwrap_or("bindings.ini")
+                        path.file_name()
+                            .and_then(|n| n.to_str())
+                            .unwrap_or("bindings.ini")
                     ),
                     Err(e) => format!("Cleared {}, could not save ({e}).", meta.label),
                 });
@@ -225,7 +396,9 @@ pub fn input_with_keys(held: u32, anything: bool, raw_vks: &[u8]) -> bool {
                     Ok(path) => format!(
                         "Bound {} -> {name} ({}).",
                         meta.label,
-                        path.file_name().and_then(|n| n.to_str()).unwrap_or("bindings.ini")
+                        path.file_name()
+                            .and_then(|n| n.to_str())
+                            .unwrap_or("bindings.ini")
                     ),
                     Err(e) => format!("Could not bind {} -> {name} ({e}).", meta.label),
                 });
@@ -248,7 +421,10 @@ pub fn input_with_keys(held: u32, anything: bool, raw_vks: &[u8]) -> bool {
     let pressed = held & !s.menu.held;
     s.menu.held = held;
     if pressed & FIRST_PERSON != 0
-        && let Some(o) = s.opts.iter().position(|o| o.def.target == Target::FirstPerson)
+        && let Some(o) = s
+            .opts
+            .iter()
+            .position(|o| o.def.target == Target::FirstPerson)
     {
         change(s, o, Some(usize::from(!crate::firstperson::on())));
         if s.menu.open {
@@ -353,14 +529,15 @@ fn control_choice_text(row: ControlRow, idx: usize) -> String {
             format!("{:.4}", AIM_SENS_STEPS[idx.min(AIM_SENS_STEPS.len() - 1)])
         }
         ControlRow::StickSensitivity => {
-            format!("{:.3}", STICK_SENS_STEPS[idx.min(STICK_SENS_STEPS.len() - 1)])
+            format!(
+                "{:.3}",
+                STICK_SENS_STEPS[idx.min(STICK_SENS_STEPS.len() - 1)]
+            )
         }
         ControlRow::InvertY
         | ControlRow::KeyboardDriving
         | ControlRow::NativeActions
-        | ControlRow::WheelWeaponSwitch => {
-            if idx != 0 { "on" } else { "off" }.to_owned()
-        }
+        | ControlRow::WheelWeaponSwitch => if idx != 0 { "on" } else { "off" }.to_owned(),
         ControlRow::SprintMode => mnk::SprintMode::ALL
             .get(idx)
             .copied()
@@ -393,16 +570,22 @@ fn apply_control_choice(s: &mut State, row: ControlRow, idx: usize) {
     let res = match row {
         ControlRow::AimSensitivity => {
             let v = AIM_SENS_STEPS[idx.min(AIM_SENS_STEPS.len() - 1)];
-            mnk::set_aim_sensitivity(v).map(|p| format!("AimSensitivity -> {v:.4} ({})", file_label(&p)))
+            mnk::set_aim_sensitivity(v)
+                .map(|p| format!("AimSensitivity -> {v:.4} ({})", file_label(&p)))
         }
         ControlRow::StickSensitivity => {
             let v = STICK_SENS_STEPS[idx.min(STICK_SENS_STEPS.len() - 1)];
-            mnk::set_stick_sensitivity(v).map(|p| format!("Sensitivity -> {v:.3} ({})", file_label(&p)))
+            mnk::set_stick_sensitivity(v)
+                .map(|p| format!("Sensitivity -> {v:.3} ({})", file_label(&p)))
         }
         ControlRow::InvertY => {
             let on = idx != 0;
             mnk::set_invert_y(on).map(|p| {
-                format!("InvertY -> {} ({})", if on { "on" } else { "off" }, file_label(&p))
+                format!(
+                    "InvertY -> {} ({})",
+                    if on { "on" } else { "off" },
+                    file_label(&p)
+                )
             })
         }
         ControlRow::SprintMode => {
@@ -413,7 +596,11 @@ fn apply_control_choice(s: &mut State, row: ControlRow, idx: usize) {
         ControlRow::KeyboardDriving => {
             let on = idx != 0;
             mnk::set_keyboard_driving(on).map(|p| {
-                format!("KeyboardDriving -> {} ({})", if on { "on" } else { "off" }, file_label(&p))
+                format!(
+                    "KeyboardDriving -> {} ({})",
+                    if on { "on" } else { "off" },
+                    file_label(&p)
+                )
             })
         }
         ControlRow::VehicleAutoCenter => {
@@ -422,13 +609,22 @@ fn apply_control_choice(s: &mut State, row: ControlRow, idx: usize) {
                 1 => AutoCenterMode::Auto,
                 _ => AutoCenterMode::On,
             };
-            mnk::set_vehicle_auto_center_mode(mode)
-                .map(|p| format!("VehicleAutoCenter -> {} ({})", mode.as_str(), file_label(&p)))
+            mnk::set_vehicle_auto_center_mode(mode).map(|p| {
+                format!(
+                    "VehicleAutoCenter -> {} ({})",
+                    mode.as_str(),
+                    file_label(&p)
+                )
+            })
         }
         ControlRow::NativeActions => {
             let on = idx != 0;
             mnk::set_native_actions_enabled(on).map(|p| {
-                format!("NativeActions -> {} ({})", if on { "on" } else { "off" }, file_label(&p))
+                format!(
+                    "NativeActions -> {} ({})",
+                    if on { "on" } else { "off" },
+                    file_label(&p)
+                )
             })
         }
         ControlRow::WheelWeaponSwitch => {
@@ -444,7 +640,11 @@ fn apply_control_choice(s: &mut State, row: ControlRow, idx: usize) {
         ControlRow::PromptStyle => {
             let mode = mnk::PromptMode::ALL.get(idx).copied().unwrap_or_default();
             mnk::set_prompt_mode(mode).map(|p| {
-                format!("Prompts -> {} (next start, {})", mode.as_str(), file_label(&p))
+                format!(
+                    "Prompts -> {} (next start, {})",
+                    mode.as_str(),
+                    file_label(&p)
+                )
             })
         }
         ControlRow::Bind(_) | ControlRow::ResetDefaults => return,
@@ -486,19 +686,26 @@ fn act_on_controls(s: &mut State, act: u32) {
         s.menu.page = (s.menu.page + 1) % PAGE_COUNT;
     } else if act & CONFIRM != 0 {
         if !mnk::enabled() {
-            s.menu.note = Some("Mouse & Keyboard inactive (check Enabled=1 or bindings.ini syntax).".to_owned());
+            s.menu.note = Some(
+                "Mouse & Keyboard inactive (check Enabled=1 or bindings.ini syntax).".to_owned(),
+            );
             return;
         }
         match row {
             ControlRow::Bind(i) => {
-                s.menu.rebind = Some(Rebind { control_idx: i, wait_release: true });
+                s.menu.rebind = Some(Rebind {
+                    control_idx: i,
+                    wait_release: true,
+                });
                 return;
             }
             ControlRow::ResetDefaults => {
                 s.menu.note = Some(match mnk::reset_defaults() {
                     Ok(p) => format!(
                         "Reset controls to defaults ({}).",
-                        p.file_name().and_then(|n| n.to_str()).unwrap_or("bindings.ini")
+                        p.file_name()
+                            .and_then(|n| n.to_str())
+                            .unwrap_or("bindings.ini")
                     ),
                     Err(e) => format!("Could not reset bindings.ini ({e})."),
                 });
@@ -608,13 +815,22 @@ fn change(s: &mut State, o: usize, to: Pick) {
         w @ (When::Now | When::Reset) if !def.target.in_block() => {
             opt.running = to;
             super::ours(def.target, to.map(|i| def.choices[i].value));
-            if w == When::Now { "at once, by the layer" } else { "at the title's frame reset, which the layer asks for" }
-                .to_owned()
+            if w == When::Now {
+                "at once, by the layer"
+            } else {
+                "at the title's frame reset, which the layer asks for"
+            }
+            .to_owned()
         }
         w @ (When::Now | When::Reset) => {
             opt.queued = Some(to);
             QUEUED.store(true, std::sync::atomic::Ordering::Release);
-            if w == When::Now { "at once" } else { "at once, by the title's frame reset" }.to_owned()
+            if w == When::Now {
+                "at once"
+            } else {
+                "at once, by the title's frame reset"
+            }
+            .to_owned()
         }
         When::Start(why) => format!("at the next start ({why})"),
     };
@@ -643,7 +859,11 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
 }
 
 fn span(column: u16, text: impl Into<String>, tone: Tone) -> Span {
-    Span { column, text: text.into(), tone }
+    Span {
+        column,
+        text: text.into(),
+        tone,
+    }
 }
 
 fn row(band: Band, spans: Vec<Span>) -> Row {
@@ -662,17 +882,37 @@ fn when_text(when: When) -> (&'static str, Tone) {
     }
 }
 
+fn effect_text(when: When) -> String {
+    match when {
+        When::Now => localized("Takes effect at once.").into_owned(),
+        When::Reset => {
+            localized("Takes effect at once: the title makes its renderer's resources again.")
+                .into_owned()
+        }
+        When::Start(reason) => {
+            let reason = localized(reason);
+            localized_format("Takes effect at the next start ({0}).", &[&reason])
+        }
+    }
+}
+
 fn title_bar(page: usize) -> Row {
-    let mut title = vec![span(1, "Settings", Tone::Heading)];
-    let mut column = 42;
-    for (i, name) in ["Picture", "Untested", "Controls"].iter().enumerate() {
+    let names = ["Picture", "Untested", "Options", "Controls"];
+    let names: Vec<_> = names
+        .iter()
+        .map(|name| localized(name).into_owned())
+        .collect();
+    let tabs_width: usize = names.iter().map(|name| name.chars().count() + 2).sum();
+    let mut column = COLUMNS.saturating_sub(tabs_width as u16 + 1);
+    let mut title = vec![span(1, localized("Settings").into_owned(), Tone::Heading)];
+    for (i, name) in names.iter().enumerate() {
         let tone = if i == page { Tone::Value } else { Tone::Dim };
         let text = if i == page {
             format!("[{name}]")
         } else {
             format!(" {name} ")
         };
-        let width = text.len() as u16 + 1;
+        let width = text.chars().count() as u16 + 1;
         title.push(span(column, text, tone));
         column += width;
     }
@@ -707,7 +947,12 @@ fn control_row_view(r: ControlRow) -> (&'static str, String, &'static str, &'sta
         ),
         ControlRow::KeyboardDriving => (
             "Keyboard driving",
-            if mnk::keyboard_driving_setting() { "on" } else { "off" }.to_owned(),
+            if mnk::keyboard_driving_setting() {
+                "on"
+            } else {
+                "off"
+            }
+            .to_owned(),
             "now",
             "W/S gas/brake, Shift/Ctrl lean, Space handbrake (boats keep jump), Q/E aircraft yaw. F5 toggles.",
         ),
@@ -719,18 +964,32 @@ fn control_row_view(r: ControlRow) -> (&'static str, String, &'static str, &'sta
                 AutoCenterMode::On => "on",
             }
             .to_owned(),
-            if crate::vehicle::auto_center_hook_active() { "now" } else { "next start" },
+            if crate::vehicle::auto_center_hook_active() {
+                "now"
+            } else {
+                "next start"
+            },
             "Vehicle follow camera: auto (1.5s mouse hold), off (never), or on (stock). F8 cycles live.",
         ),
         ControlRow::NativeActions => (
             "Native PC actions",
-            if mnk::native_actions_enabled() { "on" } else { "off" }.to_owned(),
+            if mnk::native_actions_enabled() {
+                "on"
+            } else {
+                "off"
+            }
+            .to_owned(),
             "now",
             "Surgical GTA VI native controls: wheel weapon switch, H headlights, G quick-throw, X shoulder, Ctrl dive, RMB car aim.",
         ),
         ControlRow::WheelWeaponSwitch => (
             "Wheel weapon switch",
-            if mnk::wheel_weapon_switch_enabled() { "on" } else { "off" }.to_owned(),
+            if mnk::wheel_weapon_switch_enabled() {
+                "on"
+            } else {
+                "off"
+            }
+            .to_owned(),
             "now",
             "Scroll wheel cycles weapons on foot and items inside Weapon Wheel (Map zoom and Menus unaffected).",
         ),
@@ -762,7 +1021,11 @@ fn show_controls(s: &State) {
     rows.push(row(
         Band::Plain,
         vec![
-            span(1, "Live Mouse & Keyboard (set in-game Controls preset to Classic).", Tone::Dim),
+            span(
+                1,
+                "Live Mouse & Keyboard (set in-game Controls preset to Classic).",
+                Tone::Dim,
+            ),
             span(WHEN_AT + 6, format!("{}/{}", at + 1, list.len()), Tone::Dim),
         ],
     ));
@@ -781,48 +1044,90 @@ fn show_controls(s: &State) {
             "rebind" => Tone::Dim,
             _ => Tone::Now,
         };
-        let mut spans = vec![span(LABEL_AT, label, label_tone)];
+        let mut spans = vec![span(LABEL_AT, localized(label).into_owned(), label_tone)];
         if selected && s.menu.rebind.is_some() {
-            spans.push(span(VALUE_AT, "[ Press key... ]", Tone::Later));
-            spans.push(span(WHEN_AT, "listening", Tone::Later));
+            spans.push(span(
+                VALUE_AT,
+                localized("[ Press key... ]").into_owned(),
+                Tone::Later,
+            ));
+            spans.push(span(
+                WHEN_AT,
+                localized("listening").into_owned(),
+                Tone::Later,
+            ));
         } else if let Some(e) = s.menu.edit.filter(|_| selected) {
-            spans.push(span(VALUE_AT, format!("< {} >", control_choice_text(item, e)), Tone::Value));
-            spans.push(span(WHEN_AT, when, when_tone));
+            let value = control_choice_text(item, e);
+            spans.push(span(
+                VALUE_AT,
+                format!("< {} >", localized(&value)),
+                Tone::Value,
+            ));
+            spans.push(span(WHEN_AT, localized(when).into_owned(), when_tone));
         } else {
-            spans.push(span(VALUE_AT, value, Tone::Value));
-            spans.push(span(WHEN_AT, when, when_tone));
+            spans.push(span(VALUE_AT, localized(&value).into_owned(), Tone::Value));
+            spans.push(span(WHEN_AT, localized(when).into_owned(), when_tone));
         }
-        rows.push(row(if selected { Band::Selected } else { Band::Plain }, spans));
+        rows.push(row(
+            if selected {
+                Band::Selected
+            } else {
+                Band::Plain
+            },
+            spans,
+        ));
     }
 
     rows.push(rule());
-    let about_text = list.get(at).map_or("", |&item| control_row_view(item).3);
-    let mut about = wrap(about_text, (COLUMNS - 2) as usize);
+    let about_text = list.get(at).map_or_else(
+        || Cow::Borrowed(""),
+        |&item| localized(control_row_view(item).3),
+    );
+    let mut about = wrap(&about_text, (COLUMNS - 2) as usize);
     about.resize(ABOUT_ROWS, String::new());
     for line in about.into_iter().take(ABOUT_ROWS) {
         rows.push(row(Band::Plain, vec![span(1, line, Tone::Text)]));
     }
 
     let effect_text = if s.menu.rebind.is_some() {
-        "Press any keyboard key or Mouse1..Mouse5 to bind. Esc cancels; Delete clears.".to_owned()
+        localized("Press any keyboard key or Mouse1..Mouse5 to bind. Esc cancels; Delete clears.")
+            .into_owned()
     } else if let Some(ControlRow::Bind(i)) = list.get(at).copied() {
-        format!("Default: {}. Applies immediately and saves to bindings.ini.", mnk::CONTROLS[i].default_text)
+        localized_format(
+            "Default: {0}. Applies immediately and saves to bindings.ini.",
+            &[mnk::CONTROLS[i].default_text],
+        )
     } else {
-        "Applies immediately and saves to bindings.ini. Hotkeys: F5 on-foot, F6 cursor, F8 auto-center, [/] sens.".to_owned()
+        localized("Applies immediately and saves to bindings.ini. Hotkeys: F5 on-foot, F6 cursor, F8 auto-center, [/] sens.")
+            .into_owned()
     };
     let mut effect = wrap(&effect_text, (COLUMNS - 2) as usize);
     effect.resize(EFFECT_ROWS, String::new());
     for line in effect.into_iter().take(EFFECT_ROWS) {
         rows.push(row(
             Band::Plain,
-            vec![span(1, line, if s.menu.rebind.is_some() { Tone::Later } else { Tone::Now })],
+            vec![span(
+                1,
+                line,
+                if s.menu.rebind.is_some() {
+                    Tone::Later
+                } else {
+                    Tone::Now
+                },
+            )],
         ));
     }
 
-    let status = s.menu.note.clone().unwrap_or_else(|| match mnk::bindings_path() {
-        Some(p) => format!("File: {}", p.display()),
-        None => "Inactive: Mouse & Keyboard disabled (LARP_MNK=0, Enabled=0, or invalid bindings.ini).".to_owned(),
-    });
+    let status = s
+        .menu
+        .note
+        .as_deref()
+        .map(|note| localized(note).into_owned())
+        .unwrap_or_else(|| match mnk::bindings_path() {
+            Some(p) => localized_format("File: {0}", &[&p.display().to_string()]),
+            None => localized("Inactive: Mouse & Keyboard disabled (LARP_MNK=0, Enabled=0, or invalid bindings.ini).")
+                .into_owned(),
+        });
     let max_status = (COLUMNS - 2) as usize;
     let status = if status.chars().count() > max_status {
         let tail: String = status
@@ -846,8 +1151,14 @@ fn show_controls(s: &State) {
     } else {
         "Up/Down move  Left/Right tab  Enter edit/rebind  Esc close  F10 hide"
     };
-    rows.push(row(Band::Plain, vec![span(1, hints, Tone::Dim)]));
-    overlay::show(Panel { columns: COLUMNS, rows });
+    rows.push(row(
+        Band::Plain,
+        vec![span(1, localized(hints).into_owned(), Tone::Dim)],
+    ));
+    overlay::show(Panel {
+        columns: COLUMNS,
+        rows,
+    });
 }
 
 /// The panel for the menu as it stands, shown from the next present.
@@ -865,11 +1176,12 @@ fn show(s: &State) {
     let about_page = match PAGES[page] {
         Page::Picture => "Read in the title's code.",
         Page::Untested => "Read by the title; their effect on this host is not known.",
+        Page::Options => "Options added by VICE.",
     };
     rows.push(row(
         Band::Plain,
         vec![
-            span(1, about_page, Tone::Dim),
+            span(1, localized(about_page).into_owned(), Tone::Dim),
             span(WHEN_AT + 6, format!("{}/{}", at + 1, list.len()), Tone::Dim),
         ],
     ));
@@ -882,25 +1194,35 @@ fn show(s: &State) {
         let opt = &s.opts[o];
         let selected = top + slot == at;
         let label_tone = if selected { Tone::Heading } else { Tone::Text };
-        let mut spans = vec![span(LABEL_AT, opt.def.label, label_tone)];
+        let mut spans = vec![span(
+            LABEL_AT,
+            localized(opt.def.label).into_owned(),
+            label_tone,
+        )];
         match (&opt.env, s.menu.edit.filter(|_| selected)) {
             (Some((text, _)), _) => {
-                spans.push(span(VALUE_AT, text.clone(), Tone::Fixed));
-                spans.push(span(WHEN_AT, "environment", Tone::Fixed));
+                spans.push(span(VALUE_AT, localized(text).into_owned(), Tone::Fixed));
+                spans.push(span(
+                    WHEN_AT,
+                    localized("environment").into_owned(),
+                    Tone::Fixed,
+                ));
             }
             (None, Some(e)) => {
+                let value = opt.text(pick(e));
                 spans.push(span(
                     VALUE_AT,
-                    format!("< {} >", opt.text(pick(e))),
+                    format!("< {} >", localized(&value)),
                     Tone::Value,
                 ));
                 let (w, t) = when_text(opt.when(s.live));
-                spans.push(span(WHEN_AT, w, t));
+                spans.push(span(WHEN_AT, localized(w).into_owned(), t));
             }
             (None, None) => {
-                spans.push(span(VALUE_AT, opt.text(opt.wanted), Tone::Value));
+                let value = opt.text(opt.wanted);
+                spans.push(span(VALUE_AT, localized(&value).into_owned(), Tone::Value));
                 let (w, t) = when_text(opt.when(s.live));
-                spans.push(span(WHEN_AT, w, t));
+                spans.push(span(WHEN_AT, localized(w).into_owned(), t));
             }
         }
         rows.push(row(
@@ -914,7 +1236,10 @@ fn show(s: &State) {
     }
     rows.push(rule());
     let selected = list.get(at).map(|&o| &s.opts[o]);
-    let mut about = selected.map_or_else(Vec::new, |o| wrap(o.def.about, (COLUMNS - 2) as usize));
+    let mut about = selected.map_or_else(Vec::new, |o| {
+        let about = localized(o.def.about);
+        wrap(&about, (COLUMNS - 2) as usize)
+    });
     about.resize(ABOUT_ROWS, String::new());
     for line in about.into_iter().take(ABOUT_ROWS) {
         rows.push(row(Band::Plain, vec![span(1, line, Tone::Text)]));
@@ -922,7 +1247,10 @@ fn show(s: &State) {
     let (effect, effect_tone, state_line) = match selected {
         Some(o) => match (&o.env, o.def.env) {
             (Some((text, _)), Some(var)) => (
-                format!("Fixed by {var}={text} in the environment; the file's value is not used."),
+                localized_format(
+                    "Fixed by {0}={1} in the environment; the file's value is not used.",
+                    &[var, text],
+                ),
                 Tone::Fixed,
                 if o.def.target == Target::UpscalerScale {
                     super::ours_status(o.def.target)
@@ -938,11 +1266,11 @@ fn show(s: &State) {
                     Tone::Later
                 };
                 let running = if o.wanted != o.running && !matches!(when, When::Now | When::Reset) {
-                    format!("This run: {}.", o.text(o.running))
+                    localized_format("This run: {0}.", &[&o.text(o.running)])
                 } else {
                     super::ours_status(o.def.target)
                 };
-                (file::when(when), tone, running)
+                (effect_text(when), tone, running)
             }
         },
         None => (String::new(), Tone::Dim, String::new()),
@@ -952,7 +1280,12 @@ fn show(s: &State) {
     for line in effect.into_iter().take(EFFECT_ROWS) {
         rows.push(row(Band::Plain, vec![span(1, line, effect_tone)]));
     }
-    let line = s.menu.note.clone().unwrap_or(state_line);
+    let line = s
+        .menu
+        .note
+        .as_deref()
+        .map(|note| localized(note).into_owned())
+        .unwrap_or(state_line);
     rows.push(row(Band::Plain, vec![span(1, line, Tone::Later)]));
     if s.manager.is_none() && selected.is_some_and(|o| o.def.target.in_block()) {
         let last = rows.len() - 1;
@@ -960,7 +1293,8 @@ fn show(s: &State) {
             Band::Plain,
             vec![span(
                 1,
-                "No hooks for this build: the title's settings are not changed.",
+                localized("No hooks for this build: the title's settings are not changed.")
+                    .into_owned(),
                 Tone::Fixed,
             )],
         );
@@ -971,7 +1305,10 @@ fn show(s: &State) {
     } else {
         "Up/Down move   Left/Right page   A/Enter change   B/Esc close   F10 hide"
     };
-    rows.push(row(Band::Plain, vec![span(1, hints, Tone::Dim)]));
+    rows.push(row(
+        Band::Plain,
+        vec![span(1, localized(hints).into_owned(), Tone::Dim)],
+    ));
     overlay::show(Panel {
         columns: COLUMNS,
         rows,
@@ -986,12 +1323,86 @@ mod tests {
     /// panel's rows for it, and each label fits before the value's column.
     #[test]
     fn the_screen_effects_help_fits_the_panel() {
-        for key in ["depth_of_field", "vignette", "aim_vignette", "dark_edges", "heat_haze"] {
-            let def = larp_game::settings::SETTINGS.iter().find(|s| s.key == key).expect(key);
+        for key in [
+            "depth_of_field",
+            "vignette",
+            "aim_vignette",
+            "dark_edges",
+            "heat_haze",
+        ] {
+            let def = larp_game::settings::SETTINGS
+                .iter()
+                .find(|s| s.key == key)
+                .expect(key);
             let about = wrap(def.about, (COLUMNS - 2) as usize);
             assert!(about.len() <= ABOUT_ROWS, "{key}: {about:?}");
             assert!(def.about.starts_with("Experimental"), "{key}");
-            assert!(def.label.chars().count() < usize::from(VALUE_AT - LABEL_AT), "{key}");
+            assert!(
+                def.label.chars().count() < usize::from(VALUE_AT - LABEL_AT),
+                "{key}"
+            );
         }
+    }
+
+    #[test]
+    fn french_menu_text_uses_translations_supported_by_the_overlay_font() {
+        for (source, expected) in [
+            ("Settings", "Parametres"),
+            ("Picture", "Image"),
+            ("Untested", "Non testes"),
+            ("Options", "Options"),
+            ("Controls", "Commandes"),
+            (
+                "Read in the title's code.",
+                "Effet verifie dans le code du jeu.",
+            ),
+            ("File: {0}", "Fichier : {0}"),
+        ] {
+            let translated = translate(source, true);
+            assert_eq!(translated, expected, "{source}");
+            assert!(translated.is_ascii(), "{source}: {translated}");
+        }
+    }
+
+    #[test]
+    fn vice_options_are_available_as_a_distinct_settings_page() {
+        assert_eq!(PAGES.len() + 1, PAGE_COUNT);
+        assert_eq!(PAGES[2], Page::Options);
+        assert!(
+            larp_game::settings::SETTINGS
+                .iter()
+                .any(|setting| setting.page == Page::Options
+                    && !setting.at_launch()
+                    && !setting.ini_only())
+        );
+    }
+
+    #[test]
+    fn french_catalog_covers_f10_setting_and_control_copy() {
+        let catalog = french_catalog();
+        let mut missing = Vec::new();
+        for setting in larp_game::settings::SETTINGS
+            .iter()
+            .filter(|setting| !setting.at_launch() && !setting.ini_only())
+        {
+            if !catalog.contains_key(setting.label) {
+                if setting.label.chars().any(|ch| ch.is_ascii_lowercase()) {
+                    missing.push(format!("setting label: {}", setting.label));
+                }
+            }
+            if !catalog.contains_key(setting.about) {
+                missing.push(format!("setting description: {}", setting.label));
+            }
+        }
+        for row in control_rows() {
+            let (label, _, _, about) = control_row_view(row);
+            if !catalog.contains_key(label) {
+                missing.push(format!("control label: {label}"));
+            }
+            if !catalog.contains_key(about) {
+                missing.push(format!("control description: {label}"));
+            }
+        }
+        assert!(missing.is_empty(), "missing F10 translations: {missing:#?}");
     }
 }
