@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.5 - F10 menu row layout
+
+- Keep option labels, values, and effect indicators in separate columns; truncate long text while keeping the selected option's description visible.
+
 ## 0.0.4 - Correct VICE release channel
 
 - Keep VICE updates on the `L1nc0nnu/vice-launcher` release channel and publish a new version after the incorrect `v0.0.3` tag.

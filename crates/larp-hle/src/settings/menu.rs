@@ -44,6 +44,10 @@ const VISIBLE: usize = 14;
 const LABEL_AT: u16 = 2;
 const VALUE_AT: u16 = 34;
 const WHEN_AT: u16 = 60;
+const LABEL_COLUMNS: usize = (VALUE_AT - LABEL_AT) as usize;
+const VALUE_COLUMNS: usize = (WHEN_AT - VALUE_AT) as usize;
+const WHEN_COLUMNS: usize = (COLUMNS - WHEN_AT) as usize;
+const HEADER_COLUMNS: usize = (WHEN_AT + 5) as usize;
 /// Rows of the selected option's description.
 const ABOUT_ROWS: usize = 2;
 /// Rows of when its change takes effect.
@@ -858,6 +862,19 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
     lines
 }
 
+fn fit_column(text: &str, width: usize) -> String {
+    if text.chars().count() <= width {
+        return text.to_owned();
+    }
+
+    let dots = ".".repeat(width.min(3));
+    let prefix: String = text
+        .chars()
+        .take(width.saturating_sub(dots.len()))
+        .collect();
+    format!("{}{}", prefix.trim_end(), dots)
+}
+
 fn span(column: u16, text: impl Into<String>, tone: Tone) -> Span {
     Span {
         column,
@@ -1023,7 +1040,10 @@ fn show_controls(s: &State) {
         vec![
             span(
                 1,
-                "Live Mouse & Keyboard (set in-game Controls preset to Classic).",
+                fit_column(
+                    &localized("Live Mouse & Keyboard (set in-game Controls preset to Classic)."),
+                    HEADER_COLUMNS,
+                ),
                 Tone::Dim,
             ),
             span(WHEN_AT + 6, format!("{}/{}", at + 1, list.len()), Tone::Dim),
@@ -1044,29 +1064,45 @@ fn show_controls(s: &State) {
             "rebind" => Tone::Dim,
             _ => Tone::Now,
         };
-        let mut spans = vec![span(LABEL_AT, localized(label).into_owned(), label_tone)];
+        let mut spans = vec![span(
+            LABEL_AT,
+            fit_column(&localized(label), LABEL_COLUMNS),
+            label_tone,
+        )];
         if selected && s.menu.rebind.is_some() {
             spans.push(span(
                 VALUE_AT,
-                localized("[ Press key... ]").into_owned(),
+                fit_column(&localized("[ Press key... ]"), VALUE_COLUMNS),
                 Tone::Later,
             ));
             spans.push(span(
                 WHEN_AT,
-                localized("listening").into_owned(),
+                fit_column(&localized("listening"), WHEN_COLUMNS),
                 Tone::Later,
             ));
         } else if let Some(e) = s.menu.edit.filter(|_| selected) {
             let value = control_choice_text(item, e);
             spans.push(span(
                 VALUE_AT,
-                format!("< {} >", localized(&value)),
+                fit_column(&format!("< {} >", localized(&value)), VALUE_COLUMNS),
                 Tone::Value,
             ));
-            spans.push(span(WHEN_AT, localized(when).into_owned(), when_tone));
+            spans.push(span(
+                WHEN_AT,
+                fit_column(&localized(when), WHEN_COLUMNS),
+                when_tone,
+            ));
         } else {
-            spans.push(span(VALUE_AT, localized(&value).into_owned(), Tone::Value));
-            spans.push(span(WHEN_AT, localized(when).into_owned(), when_tone));
+            spans.push(span(
+                VALUE_AT,
+                fit_column(&localized(&value), VALUE_COLUMNS),
+                Tone::Value,
+            ));
+            spans.push(span(
+                WHEN_AT,
+                fit_column(&localized(when), WHEN_COLUMNS),
+                when_tone,
+            ));
         }
         rows.push(row(
             if selected {
@@ -1181,7 +1217,11 @@ fn show(s: &State) {
     rows.push(row(
         Band::Plain,
         vec![
-            span(1, localized(about_page).into_owned(), Tone::Dim),
+            span(
+                1,
+                fit_column(&localized(about_page), HEADER_COLUMNS),
+                Tone::Dim,
+            ),
             span(WHEN_AT + 6, format!("{}/{}", at + 1, list.len()), Tone::Dim),
         ],
     ));
@@ -1196,15 +1236,19 @@ fn show(s: &State) {
         let label_tone = if selected { Tone::Heading } else { Tone::Text };
         let mut spans = vec![span(
             LABEL_AT,
-            localized(opt.def.label).into_owned(),
+            fit_column(&localized(opt.def.label), LABEL_COLUMNS),
             label_tone,
         )];
         match (&opt.env, s.menu.edit.filter(|_| selected)) {
             (Some((text, _)), _) => {
-                spans.push(span(VALUE_AT, localized(text).into_owned(), Tone::Fixed));
+                spans.push(span(
+                    VALUE_AT,
+                    fit_column(&localized(text), VALUE_COLUMNS),
+                    Tone::Fixed,
+                ));
                 spans.push(span(
                     WHEN_AT,
-                    localized("environment").into_owned(),
+                    fit_column(&localized("environment"), WHEN_COLUMNS),
                     Tone::Fixed,
                 ));
             }
@@ -1212,17 +1256,21 @@ fn show(s: &State) {
                 let value = opt.text(pick(e));
                 spans.push(span(
                     VALUE_AT,
-                    format!("< {} >", localized(&value)),
+                    fit_column(&format!("< {} >", localized(&value)), VALUE_COLUMNS),
                     Tone::Value,
                 ));
                 let (w, t) = when_text(opt.when(s.live));
-                spans.push(span(WHEN_AT, localized(w).into_owned(), t));
+                spans.push(span(WHEN_AT, fit_column(&localized(w), WHEN_COLUMNS), t));
             }
             (None, None) => {
                 let value = opt.text(opt.wanted);
-                spans.push(span(VALUE_AT, localized(&value).into_owned(), Tone::Value));
+                spans.push(span(
+                    VALUE_AT,
+                    fit_column(&localized(&value), VALUE_COLUMNS),
+                    Tone::Value,
+                ));
                 let (w, t) = when_text(opt.when(s.live));
-                spans.push(span(WHEN_AT, localized(w).into_owned(), t));
+                spans.push(span(WHEN_AT, fit_column(&localized(w), WHEN_COLUMNS), t));
             }
         }
         rows.push(row(
@@ -1318,6 +1366,21 @@ fn show(s: &State) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn menu_row_text_stays_inside_its_column() {
+        let label = fit_column(
+            "Limite de textures des accessoires des personnages",
+            LABEL_COLUMNS,
+        );
+        assert!(label.ends_with("..."));
+        assert!(label.chars().count() <= LABEL_COLUMNS);
+        assert_eq!(fit_column("High quality", VALUE_COLUMNS), "High quality");
+        assert!(
+            fit_column("A very long setting choice that overlaps", VALUE_COLUMNS).ends_with("...")
+        );
+        assert!(fit_column("listening", WHEN_COLUMNS).chars().count() <= WHEN_COLUMNS);
+    }
 
     /// The screen effects' help texts carry their warnings: each is shown whole in the
     /// panel's rows for it, and each label fits before the value's column.
