@@ -1002,6 +1002,7 @@ export default {
   "Turned off. The game needs one: crashes are likely.": "页面文件已关闭。游戏需要页面文件，否则容易崩溃。",
   "Turned off. The game needs one: crashes with os error 1455 are likely.": "页面文件已关闭。游戏需要页面文件，否则很容易崩溃并报错 os error 1455。",
   "Help": "帮助",
+  "Main": "主要",
   "Keyboard shortcuts": "键盘快捷键",
   "Force On-Foot toggle": "切换强制步行模式",
   "Lock or unlock the cursor": "锁定或解锁光标",

@@ -1015,6 +1015,7 @@ export default {
   "Turned off. The game needs one: crashes are likely.": "꺼져 있습니다. 게임 실행에 페이징 파일이 필요하며, 꺼진 상태에서는 충돌할 가능성이 높습니다.",
   "Turned off. The game needs one: crashes with os error 1455 are likely.": "페이징 파일이 꺼져 있습니다. 게임에 페이징 파일이 필요하므로 이대로 두면 오류 1455로 게임이 종료될 가능성이 높습니다.",
   "Help": "도움말",
+  "Main": "주요",
   "Keyboard shortcuts": "키보드 단축키",
   "Force On-Foot toggle": "강제 도보 모드 전환",
   "Lock or unlock the cursor": "커서 잠금/해제",

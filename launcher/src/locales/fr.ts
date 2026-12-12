@@ -1038,6 +1038,7 @@ export default {
   "Turned off. The game needs one: crashes are likely.": "Désactivé. Le jeu en a besoin : plantages probables.",
   "Turned off. The game needs one: crashes with os error 1455 are likely.": "Désactivé. Le jeu en a besoin : des plantages avec l’erreur système 1455 sont probables.",
   "Help": "Aide",
+  "Main": "Principal",
   "Keyboard shortcuts": "Raccourcis",
   "Force On-Foot toggle": "Activer/désactiver le mode piéton forcé",
   "Lock or unlock the cursor": "Verrouiller/déverrouiller le curseur",

@@ -766,6 +766,7 @@ export default {
   "Turn on Upscaler Sharpening above to choose RCAS or CAS.": "Ative a nitidez do upscaling acima para escolher RCAS ou CAS.",
   "Turned off. The game needs one: crashes with os error 1455 are likely.": "Desativado. O jogo precisa de um arquivo de paginação e provavelmente vai travar sem ele (os error 1455).",
   "Help": "Ajuda",
+  "Main": "Principal",
   "Keyboard shortcuts": "Atalhos de teclado",
   "Force On-Foot toggle": "Alternar modo forçado a pé",
   "Lock or unlock the cursor": "Bloquear ou desbloquear o cursor",

@@ -85,14 +85,14 @@ import './theme.css'
 import './style.css'
 import './shell.css'
 
-const TABS: { id: Tab; label: string; icon: string; group?: 'help' }[] = [
-  { id: 'Play', label: 'Play', icon: icons.play },
-  { id: 'Setup', label: 'PC Setup', icon: icons.setup },
-  { id: 'Settings', label: 'Settings', icon: icons.settings },
-  { id: 'Runtimes', label: 'Runtimes', icon: icons.runtimes },
-  { id: 'Console', label: 'Console', icon: icons.console },
-  { id: 'Tutorial', label: 'Tutorial', icon: icons.info, group: 'help' },
-  { id: 'Shortcuts', label: 'Keyboard shortcuts', icon: icons.keyboard, group: 'help' },
+const TABS: { id: Tab; label: string; icon: string; section: 'main' | 'help' }[] = [
+  { id: 'Play', label: 'Play', icon: icons.play, section: 'main' },
+  { id: 'Setup', label: 'PC Setup', icon: icons.setup, section: 'main' },
+  { id: 'Settings', label: 'Settings', icon: icons.settings, section: 'main' },
+  { id: 'Runtimes', label: 'Runtimes', icon: icons.runtimes, section: 'main' },
+  { id: 'Console', label: 'Console', icon: icons.console, section: 'main' },
+  { id: 'Tutorial', label: 'Tutorial', icon: icons.info, section: 'help' },
+  { id: 'Shortcuts', label: 'Keyboard shortcuts', icon: icons.keyboard, section: 'help' },
 ]
 
 const TITLE_CASE: Values = {
@@ -4460,7 +4460,9 @@ function mountShell(): void {
           <nav class="rail-nav" role="tablist" aria-orientation="vertical" aria-label="${tx('Primary views')}">
             ${TABS.map(
               (item, index) => `
-              ${item.group === 'help' && TABS[index - 1]?.group !== item.group ? `<div class="nav-group-label" role="presentation" aria-hidden="true">${tx('Help')}</div>` : ''}
+              ${index === 0 || item.section !== TABS[index - 1].section
+                ? `<div class="nav-section" role="presentation" aria-hidden="true">${tx(item.section === 'main' ? 'Main' : 'Help')}</div>`
+                : ''}
               <button type="button" class="nav-item" id="tab-${item.id}" role="tab"
                 data-tab="${item.id}" aria-controls="pane" aria-selected="${item.id === tab}">
                 ${item.icon}

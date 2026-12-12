@@ -766,6 +766,7 @@ export default {
   "Turn on Upscaler Sharpening above to choose RCAS or CAS.": "RCAS veya CAS seçmek için yukarıdaki “Yükseltici keskinleştirmesi” ayarını açın.",
   "Turned off. The game needs one: crashes with os error 1455 are likely.": "Kapalı. Oyunun disk belleği dosyasına ihtiyacı var. Oyun büyük olasılıkla os error 1455 hatasıyla çökecek.",
   "Help": "Yardım",
+  "Main": "Ana",
   "Keyboard shortcuts": "Klavye kısayolları",
   "Force On-Foot toggle": "Zorunlu yaya modunu aç/kapat",
   "Lock or unlock the cursor": "İmleci kilitle/kilidini aç",

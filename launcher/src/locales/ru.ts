@@ -1053,6 +1053,7 @@ export default {
   "Turned off. The game needs one: crashes are likely.": "Файл подкачки отключён. Без него возможны сбои игры.",
   "Turned off. The game needs one: crashes with os error 1455 are likely.": "Файл подкачки отключён. Игра может завершаться с ошибкой ОС 1455.",
   "Help": "Справка",
+  "Main": "Основное",
   "Keyboard shortcuts": "Сочетания клавиш",
   "Force On-Foot toggle": "Переключить принудительный режим пешком",
   "Lock or unlock the cursor": "Заблокировать или разблокировать курсор",

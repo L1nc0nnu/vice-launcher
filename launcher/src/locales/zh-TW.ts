@@ -1033,6 +1033,7 @@ export default {
   "Turned off. The game needs one: crashes are likely.": "頁面檔案已關閉。遊戲需要頁面檔案，否則容易崩潰。",
   "Turned off. The game needs one: crashes with os error 1455 are likely.": "分頁檔已關閉。遊戲需要分頁檔，否則很容易當機並顯示 os error 1455。",
   "Help": "說明",
+  "Main": "主要",
   "Keyboard shortcuts": "鍵盤快捷鍵",
   "Force On-Foot toggle": "切換強制步行模式",
   "Lock or unlock the cursor": "鎖定或解除鎖定游標",

@@ -766,6 +766,7 @@ export default {
   "Turn on Upscaler Sharpening above to choose RCAS or CAS.": "فعّل «تحسين الحدة عند رفع الدقة» أعلاه للاختيار بين RCAS وCAS.",
   "Turned off. The game needs one: crashes with os error 1455 are likely.": "معطّل. تحتاج اللعبة إلى ملف ترحيل صفحات، ومن المرجح أن تتعطل مع ظهور os error 1455.",
   "Help": "المساعدة",
+  "Main": "الرئيسية",
   "Keyboard shortcuts": "اختصارات لوحة المفاتيح",
   "Force On-Foot toggle": "تبديل وضع السير الإجباري على الأقدام",
   "Lock or unlock the cursor": "قفل مؤشر الماوس أو إلغاء قفله",

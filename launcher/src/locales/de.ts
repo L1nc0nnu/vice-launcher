@@ -766,6 +766,7 @@ export default {
   "Turn on Upscaler Sharpening above to choose RCAS or CAS.": "Aktiviere oben „Upscaler-Nachschärfung“, um RCAS oder CAS auszuwählen.",
   "Turned off. The game needs one: crashes with os error 1455 are likely.": "Deaktiviert. Das Spiel benötigt eine Auslagerungsdatei, sonst sind Abstürze mit os error 1455 wahrscheinlich.",
   "Help": "Hilfe",
+  "Main": "Hauptbereich",
   "Keyboard shortcuts": "Tastenkürzel",
   "Force On-Foot toggle": "Erzwungenen Fußgängermodus umschalten",
   "Lock or unlock the cursor": "Mauszeiger sperren oder freigeben",

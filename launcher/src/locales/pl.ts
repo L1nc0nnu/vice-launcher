@@ -766,6 +766,7 @@ export default {
   "Turn on Upscaler Sharpening above to choose RCAS or CAS.": "Włącz powyżej wyostrzanie po skalowaniu, aby wybrać RCAS lub CAS.",
   "Turned off. The game needs one: crashes with os error 1455 are likely.": "Plik stronicowania jest wyłączony, a gra go wymaga. Może się zamykać z błędem os error 1455.",
   "Help": "Pomoc",
+  "Main": "Główne",
   "Keyboard shortcuts": "Skróty klawiszowe",
   "Force On-Foot toggle": "Przełącz wymuszony tryb pieszy",
   "Lock or unlock the cursor": "Zablokuj lub odblokuj kursor",
