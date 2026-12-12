@@ -215,9 +215,9 @@ impl Look {
 }
 
 /// Theme palette for all in-game overlays (F9 performance HUD, F10 settings
-/// menu, and pipeline compilation banner). Mirrors the VODKA launcher's CSS
-/// design tokens (`launcher/src/theme.css`), defaulting to **Ember** (dark
-/// volcanic charcoal & orange) and overridable via `LARP_OVERLAY_THEME`.
+/// menu, and pipeline compilation banner). Mirrors the VICE launcher's CSS
+/// design tokens (`launcher/src/theme.css`), defaulting to the VICE palette
+/// and overridable via `LARP_OVERLAY_THEME`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct OverlayPalette {
     bg: [u8; 3],
@@ -251,21 +251,7 @@ fn parse_hex_rgb(value: &str) -> Option<[u8; 3]> {
 }
 
 impl OverlayPalette {
-    const EMBER: Self = Self {
-        bg: [0x0c, 0x0b, 0x0a],
-        bg_elevated: [0x14, 0x12, 0x10],
-        surface: [0x1c, 0x19, 0x17],
-        surface_hover: [0x26, 0x22, 0x1f],
-        border: [0x2a, 0x25, 0x22],
-        border_strong: [0x43, 0x3b, 0x35],
-        fg: [0xf5, 0xf2, 0xee],
-        fg_muted: [0xa8, 0x9f, 0x96],
-        fg_subtle: [0x73, 0x6a, 0x62],
-        accent: [0xf9, 0x73, 0x16],
-        ok: [0x4a, 0xde, 0x80],
-        warn: [0xfb, 0xbf, 0x24],
-        danger: [0xf8, 0x71, 0x71],
-    };
+    const EMBER: Self = Self::ZINC;
 
     const OBSIDIAN: Self = Self {
         bg: [0x0c, 0x0c, 0x0c],
@@ -943,7 +929,8 @@ mod theme_tests {
 
     #[test]
     fn overlay_palette_parses_presets_and_token_overrides() {
-        assert_eq!(OverlayPalette::parse("ember"), OverlayPalette::EMBER);
+        assert_eq!(OverlayPalette::parse("ember"), OverlayPalette::ZINC);
+        assert_eq!(OverlayPalette::EMBER, OverlayPalette::ZINC);
         assert_eq!(OverlayPalette::parse("paper"), OverlayPalette::PAPER);
         assert_eq!(OverlayPalette::parse("ink"), OverlayPalette::INK);
         assert_eq!(OverlayPalette::parse("unknown"), OverlayPalette::EMBER);

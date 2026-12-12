@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.4 - VICE palette
+
+- Renamed the default launcher theme to VICE and matched its colors to Zinc.
+
 ## 0.6.3 - First menu input and reflections
 
 - Fixed the first menu ignoring keyboard, mouse and controller input during startup compilation on supported builds. Thanks to the players who reported this in #756 and #781.
