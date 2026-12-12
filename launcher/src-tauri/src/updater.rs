@@ -894,7 +894,7 @@ mod tests {
     #[test]
     fn allowed_github_hosts_rejects_untrusted_urls() {
         assert!(allowed_update_url(
-            "https://github.com/L1nc0nnu/vice-launcher/releases/download/v0.0.5/vice-win64.zip"
+            "https://github.com/L1nc0nnu/vice-launcher/releases/download/v0.0.6/vice-win64.zip"
         ));
         assert!(allowed_update_url(
             "https://objects.githubusercontent.com/abc/vice-win64.zip"

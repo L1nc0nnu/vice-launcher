@@ -3845,7 +3845,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
  * ============================================================================ */
 
 function drawUpdateUi(): void {
-  const version = boot?.appVersion || '0.0.5'
+  const version = boot?.appVersion || '0.0.6'
   const railBtn = el<HTMLButtonElement>('rail-update-btn')
   if (railBtn) {
     railBtn.disabled = updateChecking || updateInstalling
@@ -4461,7 +4461,7 @@ function mountShell(): void {
             ${TABS.map(
               (item, index) => `
               ${index === 0 || item.section !== TABS[index - 1].section
-                ? `<div class="nav-section" role="presentation" aria-hidden="true">${tx(item.section === 'main' ? 'Main' : 'Help')}</div>`
+                ? `<div class="nav-section" role="presentation" aria-hidden="true"><span class="nav-section-label">${tx(item.section === 'main' ? 'Main' : 'Help')}</span></div>`
                 : ''}
               <button type="button" class="nav-item" id="tab-${item.id}" role="tab"
                 data-tab="${item.id}" aria-controls="pane" aria-selected="${item.id === tab}">
@@ -4477,7 +4477,7 @@ function mountShell(): void {
           </nav>
           <div class="rail-footer">
             <button type="button" class="rail-update-btn" id="rail-update-btn" data-action="check-update" title="${tx('Check for updates')}">
-              <span class="rail-update-ver">v0.0.5</span>
+              <span class="rail-update-ver">v0.0.6</span>
               <span class="rail-update-label">${tx('Check updates')}</span>
             </button>
           </div>

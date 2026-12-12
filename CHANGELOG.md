@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.6 - Sidebar navigation styling
+
+- Style navigation section labels with the VICE gradient and beveled divider lines.
+
 ## 0.0.5 - F10 menu row layout
 
 - Keep option labels, values, and effect indicators in separate columns; truncate long text while keeping the selected option's description visible.

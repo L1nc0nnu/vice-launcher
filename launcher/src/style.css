@@ -338,21 +338,38 @@ html[dir="rtl"] .console-empty {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
   margin: 3px 12px 2px;
-  color: var(--fg-subtle);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
+.nav-section-label {
+  background: var(--vice-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
 .nav-section::before,
 .nav-section::after {
   content: "";
-  height: 1px;
+  height: 3px;
   flex: 1;
-  background: var(--border);
+}
+
+.nav-section::before {
+  margin-right: 0.75rem;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.32) 100%);
+  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 100%, 0 100%);
+}
+
+.nav-section::after {
+  margin-left: 0.75rem;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.32) 0%, transparent 100%);
+  clip-path: polygon(5px 0, 100% 0, 100% 100%, 0 100%);
 }
 
 .nav-section + .nav-section {
